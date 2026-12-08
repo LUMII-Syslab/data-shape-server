@@ -1298,6 +1298,10 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
       try {
         await addDatatypeByShortIri(dtr.dataType)
         let datatype_id = resolveDatatypeByShortIri(dtr.dataType)
+        if (!datatype_id) {
+          reportBadDatatypeShortIri(dtr.dataType)
+          continue
+        }
 
         let cnt = dtr.tripleCount
         let cnt_base = dtr.tripleCountBase
@@ -1316,14 +1320,15 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
           pdData.triple_count_base = dtr.tripleCountBase
         }
 
-        await db.none(`INSERT INTO ${dbSchema}.pd_rels (property_id, datatype_id, cnt, cnt_base)
-                    VALUES ($1, $2, $3, $4)
+        await db.none(`INSERT INTO ${dbSchema}.pd_rels (property_id, datatype_id, cnt, cnt_base, data)
+                    VALUES ($1, $2, $3, $4, $5)
                     ON CONFLICT ON CONSTRAINT pd_rels_property_id_datatype_id_key DO NOTHING`,
           [
             property_id,
             datatype_id,
             cnt,
             cnt_base,
+            pdData,
           ]);
       } catch (err) {
         logError(err);
