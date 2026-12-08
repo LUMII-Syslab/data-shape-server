@@ -1334,6 +1334,19 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
 
 }
 
+const capPropertyPairCount = (cnt, otherCount) => {
+  if (!Number.isFinite(otherCount) || otherCount < 0) return cnt
+  // For integer counts, this is floor(4 * otherCount / 5).
+  return Math.min(cnt, otherCount - Math.ceil(otherCount / 5))
+}
+
+const estimatePropertyPairCount = (propertyCount, otherCount) => {
+  const estimate = propertyCount > 0 && otherCount > 0
+    ? Math.floor(Math.pow(propertyCount * otherCount, 1 / 3))
+    : ASSUMED_PP_REL_COUNT
+  return capPropertyPairCount(estimate, otherCount)
+}
+
 const addPropertyPairs = async p => {
   // Followers[],
   //  ...
@@ -1382,19 +1395,11 @@ const addPropertyPairs = async p => {
             logError(`Missing arguments in formula 8: "${p.tripleCount}" "${cnt_base}"`)
             logError(`Context: ${JSON.stringify(pair, null, 2)}`)
           }
-        } else if (!cnt && !cnt_base) {
-          // NOP
         }
 
-        if (!cnt) {
-          let otherProp = getPropertyById(other_prop_id)
-          if (p.cnt && otherProp.cnt) {
-            cnt = Math.floor(Math.pow(p.cnt * otherProp.cnt, 1 / 3))
-          } else {
-            cnt = ASSUMED_PP_REL_COUNT
-            if (!ppData) ppData = {}
-            ppData.is_assumed = true
-          }
+        if (!cnt && (cnt !== 0 || cnt_base)) {
+          cnt = estimatePropertyPairCount(p.cnt, getPropertyById(other_prop_id)?.cnt)
+          ppData = { ...ppData, is_assumed: true }
         }
 
         try {
@@ -1451,21 +1456,13 @@ const addPropertyPairs = async p => {
             logError(`Missing arguments in formula 10: "${p.objectTripleCount}" "${cnt_base}"`)
             logError(`Context: ${JSON.stringify(pair, null, 2)}`)
           }
-        } else if (!cnt && !cnt_base) {
-          // šim vajag second (i.e., third) pass
+        } else if (cnt == null && !cnt_base) {
           pair.needsCountsFromReverse = true
-          // continue
         }
 
-        if (!cnt) {
-          let otherProp = getPropertyById(other_prop_id)
-          if (p.cnt && otherProp.cnt) {
-            cnt = Math.floor(Math.pow(p.cnt * otherProp.cnt, 1 / 3))
-          } else {
-            cnt = ASSUMED_PP_REL_COUNT
-            if (!ppData) ppData = {}
-            ppData.is_assumed = true
-          }
+        if (!cnt && (cnt !== 0 || cnt_base)) {
+          cnt = estimatePropertyPairCount(p.cnt, getPropertyById(other_prop_id)?.cnt)
+          ppData = { ...ppData, is_assumed: true }
         }
 
         try {
@@ -1522,21 +1519,13 @@ const addPropertyPairs = async p => {
             logError(`Missing arguments in formula 12: "${p.tripleCount}" "${cnt_base}"`)
             logError(`Context: ${JSON.stringify(pair, null, 2)}`)
           }
-        } else if (!cnt && !cnt_base) {
-          // šim vajag second (i.e., third) pass
+        } else if (cnt == null && !cnt_base) {
           pair.needsCountsFromReverse = true
-          // continue
         }
 
-        if (!cnt) {
-          let otherProp = getPropertyById(other_prop_id)
-          if (p.cnt && otherProp.cnt) {
-            cnt = Math.floor(Math.pow(p.cnt * otherProp.cnt, 1 / 3))
-          } else {
-            cnt = ASSUMED_PP_REL_COUNT
-            if (!ppData) ppData = {}
-            ppData.is_assumed = true
-          }
+        if (!cnt && (cnt !== 0 || cnt_base)) {
+          cnt = estimatePropertyPairCount(p.cnt, getPropertyById(other_prop_id)?.cnt)
+          ppData = { ...ppData, is_assumed: true }
         }
 
         try {
@@ -1566,20 +1555,20 @@ const addCountsFromReversePP = async p => {
       for (let pair of pairs) {
         if (!pair.needsCountsFromReverse) continue
         let other_prop_id = getPropertyId(pair.propertyName)
-        if (other_prop_id) {
+        if (other_prop_id && other_prop_id !== this_prop_id) {
           try {
-            let pairFromDb = await db.one(`select * from ${dbSchema}.pp_rels where property_1_id = $1 and property_2_id = $2 and type_id = $3`, [
+            const pairFromDb = await db.oneOrNone(`select * from ${dbSchema}.pp_rels where property_1_id = $1 and property_2_id = $2 and type_id = $3`, [
               other_prop_id,
               this_prop_id,
               type_id
             ])
 
-            let { cnt, cnt_base, data } = pairFromDb
-            let data2 = Object.assign({}, data, { is_reverse_count: true })
-            if (!cnt) {
-              cnt = ASSUMED_PP_REL_COUNT
-              data2.is_assumed = true
-            }
+            if (!pairFromDb || pairFromDb.cnt == null) continue
+            const { cnt, cnt_base, data } = pairFromDb
+            if (data?.is_assumed || data?.based_on_reverse_count || data?.is_reverse_count) continue
+
+            const reverseCount = capPropertyPairCount(cnt, getPropertyById(other_prop_id)?.cnt)
+            const reverseData = { ...data, based_on_reverse_count: true }
 
             await db.none(`insert into ${dbSchema}.pp_rels (property_1_id, property_2_id, type_id, cnt, cnt_base, data)
                         VALUES ($1, $2, $3, $4, $5, $6)
@@ -1588,9 +1577,9 @@ const addCountsFromReversePP = async p => {
               this_prop_id,
               other_prop_id,
               type_id,
-              cnt,
+              reverseCount,
               cnt_base,
-              data2,
+              reverseData,
             ])
           } catch (err) {
             logError(err);
