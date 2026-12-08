@@ -1374,7 +1374,7 @@ const addPropertyPairs = async p => {
           if (p.tripleCount !== undefined && cnt_base !== undefined) {
             cnt = Math.floor(Math.pow(p.tripleCount / cnt_base * Math.log(2), 1 / 3))
             if (!ppData) ppData = {}
-            ppData.triple_count_raw = cnt
+            ppData.triple_count_raw = pair.tripleCount
             ppData.triple_count_base = cnt_base
             ppData.estimated_from_zero = true
           } else {
@@ -1443,7 +1443,7 @@ const addPropertyPairs = async p => {
           if (p.objectTripleCount !== undefined && cnt_base !== undefined) {
             cnt = Math.floor(Math.pow(p.objectTripleCount / cnt_base * Math.log(2), 1 / 3))
             if (!ppData) ppData = {}
-            ppData.triple_count_raw = cnt
+            ppData.triple_count_raw = pair.tripleCount
             ppData.triple_count_base = cnt_base
             ppData.estimated_from_zero = true
           } else {
@@ -1514,7 +1514,7 @@ const addPropertyPairs = async p => {
           if (p.tripleCount !== undefined && cnt_base !== undefined) {
             cnt = Math.floor(Math.pow(p.tripleCount / cnt_base * Math.log(2), 1 / 3))
             if (!ppData) ppData = {}
-            ppData.triple_count_raw = cnt
+            ppData.triple_count_raw = pair.tripleCount
             ppData.triple_count_base = cnt_base
             ppData.estimated_from_zero = true
           } else {
