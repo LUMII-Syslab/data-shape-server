@@ -562,6 +562,16 @@ function fix_cnt_values(p_cnt, p_object_cnt, p_data_cnt, { maxTripleCountRounded
   return { cnt, object_cnt, data_cnt, pData }
 }
 
+function getPropertyTargetPopulation({ distinctObjectsCount, objectTripleCount, tripleCount }) {
+  if (distinctObjectsCount == null || objectTripleCount == null) {
+    return distinctObjectsCount ?? objectTripleCount ?? tripleCount
+  }
+  if (tripleCount > 0) {
+    return distinctObjectsCount * objectTripleCount / tripleCount
+  }
+  return Math.min(distinctObjectsCount, objectTripleCount)
+}
+
 const PROPS_ID_BY_IRI = new Map(); // iri -> property_id
 const PROPS_OBJ_BY_ID = new Map(); // id -> property
 const addProperty = async (p, { maxTripleCountRounded }) => {
@@ -826,6 +836,9 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
         let cnt = srcClass.tripleCount
         let object_cnt = srcClass.objectTripleCount
         let data_cnt = srcClass.dataTripleCount
+        const sampledByProperty = srcClass.countBaseSampleByProperty === true
+        if (sampledByProperty) cpData = { ...cpData, count_base_sample_by_property: true }
+        if (srcClass.tripleCountEstimated === true) cpData = { ...cpData, triple_count_estimated: true }
 
         let jauns1 = false
         let jauns2 = false
@@ -838,27 +851,28 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
         }
 
         if (srcClass.tripleCountBase) {
+          const samplePopulation = sampledByProperty ? (p.distinctSubjectsCount ?? p.tripleCount) : srcClass.instanceCount
 
           if (!srcClass.tripleCount && !jauns1 && srcClass.tripleCountBase) {
             // formula
-            if (srcClass.instanceCount !== undefined && srcClass.tripleCountBase !== undefined) {
-              cnt = Math.floor(Math.pow(srcClass.instanceCount / srcClass.tripleCountBase * Math.log(2), 1 / 3))
+            if (samplePopulation != null && srcClass.tripleCountBase !== undefined) {
+              cnt = Math.floor(Math.pow(samplePopulation / srcClass.tripleCountBase * Math.log(2), 1 / 3))
               jauns2 = true
               if (!cpData) cpData = {}
               cpData.estimated_from_zero = true
             } else {
               // log
-              logError(`Missing arguments in formula 1: "${srcClass.instanceCount}" "${srcClass.tripleCountBase}"`)
+              logError(`Missing arguments in formula 1: "${samplePopulation}" "${srcClass.tripleCountBase}"`)
               logError(`Context: ${JSON.stringify(srcClass, null, 2)}`)
             }
           }
           if (!jauns1 && !jauns2) {
             // formula
-            if (srcClass.tripleCount !== undefined && srcClass.tripleCountBase !== undefined && srcClass.instanceCount !== undefined) {
-              cnt = Math.max(Math.floor(srcClass.tripleCount / srcClass.tripleCountBase * srcClass.instanceCount), srcClass.tripleCount)
+            if (srcClass.tripleCount !== undefined && srcClass.tripleCountBase !== undefined && samplePopulation != null) {
+              cnt = Math.max(Math.floor(srcClass.tripleCount / srcClass.tripleCountBase * samplePopulation), srcClass.tripleCount)
             } else {
               // log
-              logError(`Missing arguments in formula 2: "${srcClass.tripleCount}" "${srcClass.tripleCountBase}" "${srcClass.instanceCount}"`)
+              logError(`Missing arguments in formula 2: "${srcClass.tripleCount}" "${srcClass.tripleCountBase}" "${samplePopulation}"`)
               logError(`Context: ${JSON.stringify(srcClass, null, 2)}`)
             }
           }
@@ -1105,6 +1119,9 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
         let cnt = targetClass.tripleCount
         let object_cnt = targetClass.objectTripleCount
         let data_cnt = targetClass.dataTripleCount
+        const sampledByProperty = targetClass.countBaseSampleByProperty === true
+        if (sampledByProperty) cpData = { ...cpData, count_base_sample_by_property: true }
+        if (targetClass.tripleCountEstimated === true) cpData = { ...cpData, triple_count_estimated: true }
 
         let jauns1 = false
         let jauns2 = false
@@ -1117,27 +1134,28 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
         }
 
         if (targetClass.tripleCountBase) {
+          const samplePopulation = sampledByProperty ? getPropertyTargetPopulation(p) : targetClass.instanceCount
 
           if (!targetClass.tripleCount && !jauns1 && targetClass.tripleCountBase) {
             // formula
-            if (targetClass.instanceCount !== undefined && targetClass.tripleCountBase !== undefined) {
-              cnt = Math.floor(Math.pow(targetClass.instanceCount / targetClass.tripleCountBase * Math.log(2), 1 / 3))
+            if (samplePopulation != null && targetClass.tripleCountBase !== undefined) {
+              cnt = Math.floor(Math.pow(samplePopulation / targetClass.tripleCountBase * Math.log(2), 1 / 3))
               jauns2 = true
               if (!cpData) cpData = {}
               cpData.estimated_from_zero = true
             } else {
               // log
-              logError(`Missing arguments in formula 4: "${targetClass.instanceCount}" "${targetClass.tripleCountBase}"`)
+              logError(`Missing arguments in formula 4: "${samplePopulation}" "${targetClass.tripleCountBase}"`)
               logError(`Context: ${JSON.stringify(targetClass, null, 2)}`)
             }
           }
           if (!jauns1 && !jauns2) {
             // formula
-            if (targetClass.tripleCount !== undefined && targetClass.tripleCountBase !== undefined && targetClass.instanceCount !== undefined) {
-              cnt = Math.max(Math.floor(targetClass.tripleCount / targetClass.tripleCountBase * targetClass.instanceCount), targetClass.tripleCount)
+            if (targetClass.tripleCount !== undefined && targetClass.tripleCountBase !== undefined && samplePopulation != null) {
+              cnt = Math.max(Math.floor(targetClass.tripleCount / targetClass.tripleCountBase * samplePopulation), targetClass.tripleCount)
             } else {
               // log
-              logError(`Missing arguments in formula 5: "${targetClass.tripleCount}" "${targetClass.tripleCountBase}" "${targetClass.instanceCount}"`)
+              logError(`Missing arguments in formula 5: "${targetClass.tripleCount}" "${targetClass.tripleCountBase}" "${samplePopulation}"`)
               logError(`Context: ${JSON.stringify(targetClass, null, 2)}`)
             }
           }
