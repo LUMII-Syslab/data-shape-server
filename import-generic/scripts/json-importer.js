@@ -673,18 +673,18 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
     }
 
     let max_cardinality = p.maxCardinality
-    if (p.maxCardinality1AssertionSize) {
+    if (p.maxCardinalityAssertionSize) {
       max_cardinality = 1
       if (!pData) pData = {}
-      pData.max_cardinality_1_asserted_size = p.maxCardinality1AssertionSize
+      pData.max_cardinality_1_asserted_size = p.maxCardinalityAssertionSize
       pData.max_cardinality_1_is_indirect = true
     }
 
     let inverse_max_cardinality = p.maxInverseCardinality
-    if (p.maxInverseCardinality1AssertionSize) {
+    if (p.maxInverseCardinalityAssertionSize) {
       inverse_max_cardinality = 1
       if (!pData) pData = {}
-      pData.inverse_max_cardinality_1_asserted_size = p.maxInverseCardinality1AssertionSize
+      pData.inverse_max_cardinality_1_asserted_size = p.maxInverseCardinalityAssertionSize
       pData.inverse_max_cardinality_1_is_indirect = true
     }
 
@@ -902,18 +902,18 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
         }
 
         let min_cardinality = srcClass.minCardinality
-        if (srcClass.minCardinality1AssertionSize) {
+        if (srcClass.minCardinalityAssertionSize) {
           min_cardinality = 1
           if (!cpData) cpData = {}
-          cpData.min_cardinality_1_asserted_size = srcClass.minCardinality1AssertionSize
+          cpData.min_cardinality_1_asserted_size = srcClass.minCardinalityAssertionSize
           cpData.min_cardinality_1_is_indirect = true
         }
 
         let max_cardinality = srcClass.maxCardinality
-        if (srcClass.maxCardinality1AssertionSize) {
+        if (srcClass.maxCardinalityAssertionSize) {
           max_cardinality = 1
           if (!cpData) cpData = {}
-          cpData.max_cardinality_1_asserted_size = srcClass.maxCardinality1AssertionSize
+          cpData.max_cardinality_1_asserted_size = srcClass.maxCardinalityAssertionSize
           cpData.max_cardinality_1_is_indirect = true
         }
 
@@ -1179,18 +1179,18 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
         }
 
         let min_cardinality = targetClass.minInverseCardinality
-        if (targetClass.minInverseCardinality1AssertionSize) {
+        if (targetClass.minInverseCardinalityAssertionSize) {
           min_cardinality = 1
           if (!cpData) cpData = {}
-          cpData.inverse_min_cardinality_1_asserted_size = targetClass.minInverseCardinality1AssertionSize
+          cpData.inverse_min_cardinality_1_asserted_size = targetClass.minInverseCardinalityAssertionSize
           cpData.inverse_min_cardinality_1_is_indirect = true
         }
 
         let max_cardinality = targetClass.maxInverseCardinality
-        if (targetClass.maxInverseCardinality1AssertionSize) {
+        if (targetClass.maxInverseCardinalityAssertionSize) {
           max_cardinality = 1
           if (!cpData) cpData = {}
-          cpData.inverse_max_cardinality_1_asserted_size = targetClass.maxInverseCardinality1AssertionSize
+          cpData.inverse_max_cardinality_1_asserted_size = targetClass.maxInverseCardinalityAssertionSize
           cpData.inverse_max_cardinality_1_is_indirect = true
         }
 
