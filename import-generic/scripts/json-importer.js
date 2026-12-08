@@ -309,6 +309,10 @@ const addClass = async c => {
       if (!cData) cData = {}
       cData.outgoing_properties_ok = c.outgoingPropertiesOK;
     }
+    if (c.language) {
+      if (!cData) cData = {}
+      cData.language = c.language;
+    }
     class_id = (await db.one(`INSERT INTO ${dbSchema}.classes (
           iri, local_name, display_name, ns_id, cnt,
             props_in_schema, classification_property, is_literal, datatype_id, in_cnt,
