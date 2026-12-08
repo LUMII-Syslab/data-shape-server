@@ -301,11 +301,11 @@ const addClass = async c => {
   let class_id;
   try {
     let cData;
-    if (c.incomingPropertiesOK) {
+    if (c.incomingPropertiesOK || c.incomingPropertiesOK === 0) {
       if (!cData) cData = {}
       cData.incoming_properties_ok = c.incomingPropertiesOK;
     }
-    if (c.outgoingPropertiesOK) {
+    if (c.outgoingPropertiesOK || c.outgoingPropertiesOK === 0) {
       if (!cData) cData = {}
       cData.outgoing_properties_ok = c.outgoingPropertiesOK;
     }
@@ -653,12 +653,12 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
       has_outgoing_props_ok = true
     }
 
-    if (p.sourceClassesOK) {
+    if (p.sourceClassesOK || p.sourceClassesOK === 0) {
       if (!pData) pData = {}
       pData.source_classes_ok = p.sourceClassesOK
     }
 
-    if (p.targetClassesOK) {
+    if (p.targetClassesOK || p.targetClassesOK === 0) {
       if (!pData) pData = {}
       pData.target_classes_ok = p.targetClassesOK
     }
