@@ -562,8 +562,8 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
   // tripleCount: 1 -> cnt
   // dataTripleCount: 1 -> data_cnt
   // objectTripleCount: 0 -> object_cnt
-  // closedDomain: true
-  // closedRange: true
+  // closedSource: true
+  // closedTarget: true
 
   // hasFollowersOK: 5
   // hasIncomingPropertiesOK: 5
@@ -656,7 +656,7 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
       pData.target_classes_ok = p.targetClassesOK
     }
 
-    let source_cover_complete = p.closedDomain || false
+    let source_cover_complete = p.closedSource ?? p.closedDomain ?? false
     if (p.closedSourceAssertedSize) {
       source_cover_complete = true
       if (!pData) pData = {}
@@ -664,7 +664,7 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
       pData.closed_source_is_indirect = true
     }
 
-    let target_cover_complete = p.closedRange || false
+    let target_cover_complete = p.closedTarget ?? p.closedRange ?? false
     if (p.closedTargetAssertedSize) {
       target_cover_complete = true
       if (!pData) pData = {}
@@ -771,7 +771,7 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
   //      objectTripleCount: 0 -> object_cnt
   //      minCardinality: 0 -> min_cardinality
   //      maxCardinality: -1 -> max_cardinality (?specapstrāde -1?)
-  //      closedRange: true
+  //      closedTarget: true
   //      isPrincipal: true
   //      importanceIndex: 1
   //      DataTypes[]
@@ -893,7 +893,7 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
         //   cpData.triple_count_base = srcClass.tripleCountBase
         // }
 
-        let sub_cover_complete = srcClass.closedRange || false
+        let sub_cover_complete = srcClass.closedTarget ?? srcClass.closedRange ?? false
         if (srcClass.closedTargetAssertedSize) {
           sub_cover_complete = true
           if (!cpData) cpData = {}
@@ -1048,7 +1048,7 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
   //      classFullName: "http://www.europeana.eu/schemas/edm/WebResource" -> resolve to class_id
   //      tripleCount: 1 -> cnt
   //      tripleCountBase: 3 -> cnt_base
-  //      closedDomain: true
+  //      closedSource: true
   //      isPrincipal: true
   //      importanceIndex: 1
   //      minInverseCardinality: 1 ?-> min_cardinality
@@ -1170,7 +1170,7 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
         //   cpData.triple_count_base = targetClass.tripleCountBase
         // }
 
-        let sub_cover_complete = targetClass.closedDomain || false
+        let sub_cover_complete = targetClass.closedSource ?? targetClass.closedDomain ?? false
         if (targetClass.closedSourceAssertedSize) {
           sub_cover_complete = true
           if (!cpData) cpData = {}
