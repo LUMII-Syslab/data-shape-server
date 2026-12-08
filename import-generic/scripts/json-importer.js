@@ -1024,12 +1024,13 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
 
           try {
             const other_class_id = getClassId(pair.TargetClass);
-            await db.none(`INSERT INTO ${dbSchema}.cpc_rels (cp_rel_id, other_class_id, cnt, cover_set_index)
-                            VALUES ($1, $2, $3, $4)`, [
+            await db.none(`INSERT INTO ${dbSchema}.cpc_rels (cp_rel_id, other_class_id, cnt, cover_set_index, data)
+                            VALUES ($1, $2, $3, $4, $5)`, [
               cp_rel_id,
               other_class_id,
               pair.tripleCount,
               pair.targetImportanceIndex,
+              pair.isAssumed === true ? { is_assumed: true } : null,
             ]);
 
           } catch (err) {
@@ -1258,12 +1259,13 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
 
           try {
             const other_class_id = getClassId(pair.SourceClass);
-            await db.none(`INSERT INTO ${dbSchema}.cpc_rels (cp_rel_id, other_class_id, cnt, cover_set_index)
-                            VALUES ($1, $2, $3, $4)`, [
+            await db.none(`INSERT INTO ${dbSchema}.cpc_rels (cp_rel_id, other_class_id, cnt, cover_set_index, data)
+                            VALUES ($1, $2, $3, $4, $5)`, [
               cp_rel_id,
               other_class_id,
               pair.tripleCount,
               pair.sourceImportanceIndex,
+              pair.isAssumed === true ? { is_assumed: true } : null,
             ]);
 
           } catch (err) {
