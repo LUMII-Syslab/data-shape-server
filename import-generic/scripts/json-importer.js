@@ -515,10 +515,10 @@ function isDefined(num) {
  * @param {*} data_cnt data triple count obtained
  * @returns fixed counts as { cnt, object_cnt, data_cnt }
  */
-function fix_cnt_values(p_cnt, p_object_cnt, p_data_cnt, maxTripleCountRounded) {
+function fix_cnt_values(p_cnt, p_object_cnt, p_data_cnt, { maxTripleCountRounded, objectTripleRatio } = {}) {
   let cnt = p_cnt;
-  let object_cnt = p_object_cnt;
-  let data_cnt = p_data_cnt;
+  let object_cnt = p_object_cnt ?? undefined;
+  let data_cnt = p_data_cnt ?? undefined;
   let pData;
 
   if (!cnt && maxTripleCountRounded) {
@@ -539,9 +539,16 @@ function fix_cnt_values(p_cnt, p_object_cnt, p_data_cnt, maxTripleCountRounded) 
 
   if (object_cnt === undefined && data_cnt === undefined) {
     if (!pData) pData = {}
-    pData.object_cnt_assumed = true
-    object_cnt = cnt;
-    data_cnt = 0;
+    if (Number.isFinite(cnt) && cnt >= 0
+      && Number.isFinite(objectTripleRatio) && objectTripleRatio >= 0 && objectTripleRatio <= 1) {
+      object_cnt = Math.round(cnt * objectTripleRatio);
+      data_cnt = cnt - object_cnt;
+      pData.object_triple_ratio = objectTripleRatio;
+    } else {
+      object_cnt = cnt;
+      data_cnt = 0;
+      pData.object_cnt_assumed = true;
+    }
   } else if (object_cnt !== undefined) {
     data_cnt = cnt - object_cnt;
   } else if (data_cnt !== undefined) {
@@ -585,7 +592,7 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
       p.tripleCount,
       p.objectTripleCount,
       p.dataTripleCount,
-      maxTripleCountRounded,
+      { maxTripleCountRounded, objectTripleRatio: p.objectTripleRatio },
     );
 
     let domain_class_id = null;
@@ -875,10 +882,11 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
           cpData.is_assumed = true
         }
 
-        let fixedCounts = fix_cnt_values(cnt, object_cnt, data_cnt)
+        let fixedCounts = fix_cnt_values(cnt, object_cnt, data_cnt, { objectTripleRatio: srcClass.objectTripleRatio })
         cnt = fixedCounts.cnt
         object_cnt = fixedCounts.object_cnt
         data_cnt = fixedCounts.data_cnt
+        if (fixedCounts.pData) cpData = { ...cpData, ...fixedCounts.pData }
 
         // final fix
         if ((cnt === undefined || Number.isNaN(cnt)) && isDefined(object_cnt) && isDefined(data_cnt)) cnt = object_cnt + data_cnt
@@ -1156,6 +1164,7 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
         cnt = fixedCounts.cnt
         object_cnt = fixedCounts.object_cnt
         data_cnt = fixedCounts.data_cnt
+        if (fixedCounts.pData) cpData = { ...cpData, ...fixedCounts.pData }
 
         // final fix
         if ((cnt === undefined || Number.isNaN(cnt)) && isDefined(object_cnt) && isDefined(data_cnt)) cnt = object_cnt + data_cnt
