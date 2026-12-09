@@ -906,17 +906,17 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
           if (srcClass.objectTripleCount) {
             cnt = srcClass.objectTripleCount
             if (!cpData) cpData = {}
-            cpData.is_assumed = true
+            cpData.count_is_inserted = true
           } else if (srcClass.dataTripleCount) {
             cnt = srcClass.dataTripleCount
             if (!cpData) cpData = {}
-            cpData.is_assumed = true
+            cpData.count_is_inserted = true
           }
         }
         if (cnt === undefined) {
           cnt = 100
           if (!cpData) cpData = {}
-          cpData.is_assumed = true
+          cpData.count_is_inserted = true
         }
 
         let fixedCounts = fix_cnt_values(cnt, object_cnt, data_cnt, { objectTripleRatio: srcClass.objectTripleRatio })
@@ -1164,17 +1164,17 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
           if (targetClass.objectTripleCount) {
             cnt = targetClass.objectTripleCount
             if (!cpData) cpData = {}
-            cpData.is_assumed = true
+            cpData.count_is_inserted = true
           } else if (targetClass.dataTripleCount) {
             cnt = targetClass.dataTripleCount
             if (!cpData) cpData = {}
-            cpData.is_assumed = true
+            cpData.count_is_inserted = true
           }
         }
         if (cnt === undefined) {
           cnt = 100
           if (!cpData) cpData = {}
-          cpData.is_assumed = true
+          cpData.count_is_inserted = true
         }
 
         let fixedCounts = fix_cnt_values(cnt, object_cnt, data_cnt)
@@ -1425,7 +1425,7 @@ const addPropertyPairs = async p => {
 
         if (!cnt && (cnt !== 0 || cnt_base)) {
           cnt = estimatePropertyPairCount(p.cnt, getPropertyById(other_prop_id)?.cnt)
-          ppData = { ...ppData, is_assumed: true }
+          ppData = { ...ppData, count_is_inserted: true }
         }
 
         try {
@@ -1488,7 +1488,7 @@ const addPropertyPairs = async p => {
 
         if (!cnt && (cnt !== 0 || cnt_base)) {
           cnt = estimatePropertyPairCount(p.cnt, getPropertyById(other_prop_id)?.cnt)
-          ppData = { ...ppData, is_assumed: true }
+          ppData = { ...ppData, count_is_inserted: true }
         }
 
         try {
@@ -1551,7 +1551,7 @@ const addPropertyPairs = async p => {
 
         if (!cnt && (cnt !== 0 || cnt_base)) {
           cnt = estimatePropertyPairCount(p.cnt, getPropertyById(other_prop_id)?.cnt)
-          ppData = { ...ppData, is_assumed: true }
+          ppData = { ...ppData, count_is_inserted: true }
         }
 
         try {
@@ -1591,7 +1591,8 @@ const addCountsFromReversePP = async p => {
 
             if (!pairFromDb || pairFromDb.cnt == null) continue
             const { cnt, cnt_base, data } = pairFromDb
-            if (data?.is_assumed || data?.based_on_reverse_count || data?.is_reverse_count) continue
+            if (data?.count_is_inserted || data?.is_assumed
+              || data?.based_on_reverse_count || data?.is_reverse_count) continue
 
             const reverseCount = capPropertyPairCount(cnt, getPropertyById(other_prop_id)?.cnt)
             const reverseData = { ...data, based_on_reverse_count: true }
