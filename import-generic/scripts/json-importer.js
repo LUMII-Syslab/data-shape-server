@@ -572,6 +572,22 @@ function getPropertyObjectPopulation({ distinctObjectsCount, objectTripleCount, 
   return Math.min(distinctObjectsCount, objectTripleCount)
 }
 
+function estimateClassPairCount(property, source, target) {
+  const sourceObjects = source?.object_cnt
+  const propertyObjects = property.object_cnt
+  const useObjectCounts = Number.isFinite(sourceObjects) && sourceObjects >= 0
+    && Number.isFinite(propertyObjects) && propertyObjects > 0
+  const sourceCount = useObjectCounts ? sourceObjects : source?.cnt
+  const targetCount = target?.cnt
+  const propertyCount = useObjectCounts ? propertyObjects : property.cnt
+  if (!Number.isFinite(sourceCount) || sourceCount < 0
+    || !Number.isFinite(targetCount) || targetCount < 0
+    || !Number.isFinite(propertyCount) || propertyCount <= 0) return 1
+
+  const estimate = Math.floor(sourceCount * targetCount / propertyCount)
+  return Math.max(1, Math.min(estimate, sourceCount, targetCount))
+}
+
 const PROPS_ID_BY_IRI = new Map(); // iri -> property_id
 const PROPS_OBJ_BY_ID = new Map(); // id -> property
 const addProperty = async (p, { maxTripleCountRounded }) => {
@@ -784,7 +800,10 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
   }
 
 
-  // p.SourceClasses[] -> cp_rels(2=outgoing); p.SourceClasses[].DataTypes[] -> cpd_rels; p.ClassPairs -> cpc_rels
+  const sourceClassRelations = new Map()
+  const targetClassRelations = new Map()
+
+  // p.SourceClasses[] -> cp_rels(2=outgoing); p.SourceClasses[].DataTypes[] -> cpd_rels
   //      classFullName: "http://dbpedia.org/class/yago/YagoLegalActorGeo" -> resolve to class_id
   //      tripleCount: 33 -> cnt
   //      tripleCountBase: 3 -> cnt_base
@@ -977,6 +996,9 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
             cpData,
             distinct_subjects,
           ])).id;
+        if (p.ClassPairs?.length) {
+          sourceClassRelations.set(srcClass.classFullName, { id: cp_rel_id, cnt, object_cnt })
+        }
 
       } catch (err) {
         logError(err);
@@ -1029,33 +1051,6 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
           }
         }
       }
-
-      // p.ClassPairs[]
-      //      SourceClass: "http://www.openarchives.org/ore/terms/Proxy"
-      //      sourceImportanceIndex: 1
-      //      TargetClass: "http://www.europeana.eu/schemas/edm/WebResource"
-      //      targetImportanceIndex: 1
-      //      tripleCount: 1
-      if (p.ClassPairs) {
-        for (const pair of p.ClassPairs) {
-          if (pair.SourceClass !== srcClass.classFullName) continue;
-
-          try {
-            const other_class_id = getClassId(pair.TargetClass);
-            await db.none(`INSERT INTO ${dbSchema}.cpc_rels (cp_rel_id, other_class_id, cnt, cover_set_index, data)
-                            VALUES ($1, $2, $3, $4, $5)`, [
-              cp_rel_id,
-              other_class_id,
-              pair.tripleCount,
-              pair.targetImportanceIndex,
-              pair.isAssumed === true ? { is_assumed: true } : null,
-            ]);
-
-          } catch (err) {
-            logError(err);
-          }
-        }
-      }
     }
   }
 
@@ -1071,7 +1066,7 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
     }
   }
 
-  // p.TargetClasses[] -> cp_rels(1=incoming), p.ClassPairs -> cpc_rels
+  // p.TargetClasses[] -> cp_rels(1=incoming)
   //      classFullName: "http://www.europeana.eu/schemas/edm/WebResource" -> resolve to class_id
   //      tripleCount: 1 -> cnt
   //      tripleCountBase: 3 -> cnt_base
@@ -1114,7 +1109,6 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
         }
       }
 
-      let cp_rel_id;
       try {
         let cnt = targetClass.tripleCount
         let object_cnt = targetClass.objectTripleCount
@@ -1228,7 +1222,7 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
 
         let distinct_objects = targetClass.distinctObjectsCount
 
-        cp_rel_id = (await db.one(`INSERT INTO ${dbSchema}.cp_rels (
+        const cp_rel_id = (await db.one(`INSERT INTO ${dbSchema}.cp_rels (
                     class_id, property_id, type_id,
                     cnt, object_cnt, data_cnt,
                     min_cardinality, max_cardinality,
@@ -1261,41 +1255,42 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
             cpData,
             distinct_objects,
           ])).id;
+        if (p.ClassPairs?.length) {
+          targetClassRelations.set(targetClass.classFullName, { id: cp_rel_id, cnt })
+        }
 
       } catch (err) {
         logError(err);
       }
+    }
+  }
 
+  for (const pair of p.ClassPairs ?? []) {
+    const source = sourceClassRelations.get(pair.SourceClass)
+    const target = targetClassRelations.get(pair.TargetClass)
+    if (!source && !target) continue
 
-      // p.ClassPairs[]
-      //      SourceClass: "http://www.openarchives.org/ore/terms/Proxy"
-      //      sourceImportanceIndex: 1
-      //      TargetClass: "http://www.europeana.eu/schemas/edm/WebResource"
-      //      targetImportanceIndex: 1
-      //      tripleCount: 1
-      //      isPrincipalSource: false
-      //      isPrincipalTarget: false
-      if (p.ClassPairs) {
-        for (const pair of p.ClassPairs) {
-          if (pair.TargetClass !== targetClass.classFullName) continue;
+    const cnt = pair.tripleCount ?? estimateClassPairCount(p, source, target)
+    let data = pair.isAssumed === true ? { is_assumed: true } : null
+    if (pair.tripleCount == null) data = { ...data, triple_count_estimated: true }
 
-          try {
-            const other_class_id = getClassId(pair.SourceClass);
-            await db.none(`INSERT INTO ${dbSchema}.cpc_rels (cp_rel_id, other_class_id, cnt, cover_set_index, data)
-                            VALUES ($1, $2, $3, $4, $5)`, [
-              cp_rel_id,
-              other_class_id,
-              pair.tripleCount,
-              pair.sourceImportanceIndex,
-              pair.isAssumed === true ? { is_assumed: true } : null,
-            ]);
-
-          } catch (err) {
-            logError(err);
-          }
-        }
+    for (const [relation, otherClass, importanceIndex] of [
+      [source, pair.TargetClass, pair.targetImportanceIndex],
+      [target, pair.SourceClass, pair.sourceImportanceIndex],
+    ]) {
+      if (!relation) continue
+      try {
+        await db.none(`INSERT INTO ${dbSchema}.cpc_rels (cp_rel_id, other_class_id, cnt, cover_set_index, data)
+                        VALUES ($1, $2, $3, $4, $5)`, [
+          relation.id,
+          getClassId(otherClass),
+          cnt,
+          importanceIndex,
+          data,
+        ]);
+      } catch (err) {
+        logError(err);
       }
-
     }
   }
 
