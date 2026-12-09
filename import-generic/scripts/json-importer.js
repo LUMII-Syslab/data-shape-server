@@ -562,7 +562,7 @@ function fix_cnt_values(p_cnt, p_object_cnt, p_data_cnt, { maxTripleCountRounded
   return { cnt, object_cnt, data_cnt, pData }
 }
 
-function getPropertyTargetPopulation({ distinctObjectsCount, objectTripleCount, tripleCount }) {
+function getPropertyObjectPopulation({ distinctObjectsCount, objectTripleCount, tripleCount }) {
   if (distinctObjectsCount == null || objectTripleCount == null) {
     return distinctObjectsCount ?? objectTripleCount ?? tripleCount
   }
@@ -1134,7 +1134,7 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
         }
 
         if (targetClass.tripleCountBase) {
-          const samplePopulation = sampledByProperty ? getPropertyTargetPopulation(p) : targetClass.instanceCount
+          const samplePopulation = sampledByProperty ? getPropertyObjectPopulation(p) : targetClass.instanceCount
 
           if (!targetClass.tripleCount && !jauns1 && targetClass.tripleCountBase) {
             // formula
@@ -1375,6 +1375,9 @@ const estimatePropertyPairCount = (propertyCount, otherCount) => {
 }
 
 const addPropertyPairs = async p => {
+  const subjectPopulation = p.distinctSubjectsCount ?? p.tripleCount
+  const objectPopulation = getPropertyObjectPopulation(p)
+
   // Followers[],
   //  ...
   // IncomingProperties[],
@@ -1402,24 +1405,24 @@ const addPropertyPairs = async p => {
           ppData.triple_count_raw = cnt
           ppData.triple_count_base = cnt_base
           // formula
-          if (cnt !== undefined && cnt_base !== undefined && p.tripleCount !== undefined) {
-            cnt = Math.max(cnt, Math.floor(cnt / cnt_base * p.tripleCount))
+          if (cnt !== undefined && cnt_base !== undefined && objectPopulation != null) {
+            cnt = Math.max(cnt, Math.floor(cnt / cnt_base * objectPopulation))
           } else {
             // log
-            logError(`Missing arguments in formula 7: "${cnt}" "${cnt_base}" "${p.tripleCount}"`)
+            logError(`Missing arguments in formula 7: "${cnt}" "${cnt_base}" "${objectPopulation}"`)
             logError(`Context: ${JSON.stringify(pair, null, 2)}`)
           }
         } else if (cnt_base && !cnt) {
           // formula
-          if (p.tripleCount !== undefined && cnt_base !== undefined) {
-            cnt = Math.floor(Math.pow(p.tripleCount / cnt_base * Math.log(2), 1 / 3))
+          if (objectPopulation != null && cnt_base !== undefined) {
+            cnt = Math.floor(Math.pow(objectPopulation / cnt_base * Math.log(2), 1 / 3))
             if (!ppData) ppData = {}
             ppData.triple_count_raw = pair.tripleCount
             ppData.triple_count_base = cnt_base
             ppData.estimated_from_zero = true
           } else {
             // log
-            logError(`Missing arguments in formula 8: "${p.tripleCount}" "${cnt_base}"`)
+            logError(`Missing arguments in formula 8: "${objectPopulation}" "${cnt_base}"`)
             logError(`Context: ${JSON.stringify(pair, null, 2)}`)
           }
         }
@@ -1463,24 +1466,24 @@ const addPropertyPairs = async p => {
           ppData.triple_count_raw = cnt
           ppData.triple_count_base = cnt_base
           // formula
-          if (cnt !== undefined && cnt_base !== undefined && p.objectTripleCount !== undefined) {
-            cnt = Math.max(cnt, Math.floor(cnt / cnt_base * p.objectTripleCount))
+          if (cnt !== undefined && cnt_base !== undefined && objectPopulation != null) {
+            cnt = Math.max(cnt, Math.floor(cnt / cnt_base * objectPopulation))
           } else {
             // log
-            logError(`Missing arguments in formula 9: "${cnt}" "${cnt_base}" "${p.objectTripleCount}"`)
+            logError(`Missing arguments in formula 9: "${cnt}" "${cnt_base}" "${objectPopulation}"`)
             logError(`Context: ${JSON.stringify(pair, null, 2)}`)
           }
         } else if (cnt_base && !cnt) {
           // formula
-          if (p.objectTripleCount !== undefined && cnt_base !== undefined) {
-            cnt = Math.floor(Math.pow(p.objectTripleCount / cnt_base * Math.log(2), 1 / 3))
+          if (objectPopulation != null && cnt_base !== undefined) {
+            cnt = Math.floor(Math.pow(objectPopulation / cnt_base * Math.log(2), 1 / 3))
             if (!ppData) ppData = {}
             ppData.triple_count_raw = pair.tripleCount
             ppData.triple_count_base = cnt_base
             ppData.estimated_from_zero = true
           } else {
             // log
-            logError(`Missing arguments in formula 10: "${p.objectTripleCount}" "${cnt_base}"`)
+            logError(`Missing arguments in formula 10: "${objectPopulation}" "${cnt_base}"`)
             logError(`Context: ${JSON.stringify(pair, null, 2)}`)
           }
         } else if (cnt == null && !cnt_base) {
@@ -1526,24 +1529,24 @@ const addPropertyPairs = async p => {
           ppData.triple_count_raw = cnt
           ppData.triple_count_base = cnt_base
           // formula
-          if (cnt !== undefined && cnt_base !== undefined && p.tripleCount !== undefined) {
-            cnt = Math.max(cnt, Math.floor(cnt / cnt_base * p.tripleCount))
+          if (cnt !== undefined && cnt_base !== undefined && subjectPopulation != null) {
+            cnt = Math.max(cnt, Math.floor(cnt / cnt_base * subjectPopulation))
           } else {
             // log
-            logError(`Missing arguments in formula 11: "${cnt}" "${cnt_base}" "${p.tripleCount}"`)
+            logError(`Missing arguments in formula 11: "${cnt}" "${cnt_base}" "${subjectPopulation}"`)
             logError(`Context: ${JSON.stringify(pair, null, 2)}`)
           }
         } else if (cnt_base && !cnt) {
           // formula
-          if (p.tripleCount !== undefined && cnt_base !== undefined) {
-            cnt = Math.floor(Math.pow(p.tripleCount / cnt_base * Math.log(2), 1 / 3))
+          if (subjectPopulation != null && cnt_base !== undefined) {
+            cnt = Math.floor(Math.pow(subjectPopulation / cnt_base * Math.log(2), 1 / 3))
             if (!ppData) ppData = {}
             ppData.triple_count_raw = pair.tripleCount
             ppData.triple_count_base = cnt_base
             ppData.estimated_from_zero = true
           } else {
             // log
-            logError(`Missing arguments in formula 12: "${p.tripleCount}" "${cnt_base}"`)
+            logError(`Missing arguments in formula 12: "${subjectPopulation}" "${cnt_base}"`)
             logError(`Context: ${JSON.stringify(pair, null, 2)}`)
           }
         } else if (cnt == null && !cnt_base) {
