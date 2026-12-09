@@ -56,10 +56,20 @@ const annotTypePrio = a => {
   else return 99
 }
 
-const nameIsTechnical = async (row, baseTable, dbSchema) => {
+// Capitals touching another capital or a digit are part of the identifier code.
+const alphabeticParts = name => name
+  .split(/(?:[^\p{L}_ -]|\p{Lu}(?=[\p{Lu}\p{Nd}])|(?<=[\p{Lu}\p{Nd}])\p{Lu})+/u)
+  .map(part => part.replace(/^[_ -]+|[_ -]+$/g, ''))
+  .filter(Boolean)
+
+const nameIsTechnical = async (row, baseTable, dbSchema, partCounts) => {
   let dn = row.display_name
   let tailPos = dn.search(/_?\d+/)
   if (tailPos === -1) return false
+  if (alphabeticParts(row.local_name).some(part => {
+    const length = Array.from(part).length
+    return length >= 3 && length >= (partCounts.get(part) ?? 0)
+  })) return false
 
   let head = dn.slice(0, tailPos)
   let similarCount = (await db.any(`select count(*)
@@ -78,6 +88,17 @@ const PARAMS = [
 async function calculateDisplayNames(dbSchema = process.env.DB_SCHEMA) {
   if (DRY_RUN) console.log('running in dry mode')
 
+  const partCounts = new Map()
+  for (const { local_name } of await db.any(`
+      select local_name from $1:name.classes where local_name is not null
+      union all
+      select local_name from $1:name.properties where local_name is not null
+  `, [dbSchema])) {
+    for (const part of alphabeticParts(local_name)) {
+      partCounts.set(part, (partCounts.get(part) ?? 0) + 1)
+    }
+  }
+
   for (const [baseTable, annotTable, fkColumn] of PARAMS) {
     const rows = await db.any(`
             select * from $1:name.${baseTable}
@@ -90,7 +111,7 @@ async function calculateDisplayNames(dbSchema = process.env.DB_SCHEMA) {
     for (const row of rows) {
       bar.tick()
 
-      let isTechnical = await nameIsTechnical(row, baseTable, dbSchema)
+      let isTechnical = await nameIsTechnical(row, baseTable, dbSchema, partCounts)
       if (!isTechnical) continue
 
       // vajag jaunu d_n
