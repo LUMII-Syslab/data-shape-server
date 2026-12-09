@@ -1324,12 +1324,13 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
         let cnt_base = dtr.tripleCountBase
         let pdData;
         if (dtr.tripleCountBase) {
+          const dataTripleCount = p.dataTripleCount ?? p.data_cnt
           // formula
-          if (cnt !== undefined && cnt_base !== undefined && p.dataTripleCount !== undefined) {
-            cnt = Math.max(cnt, Math.floor(cnt / cnt_base * p.dataTripleCount))
+          if (cnt !== undefined && cnt_base !== undefined && dataTripleCount != null) {
+            cnt = Math.max(cnt, Math.floor(cnt / cnt_base * dataTripleCount))
           } else {
             // log
-            logError(`Missing arguments in formula 6: "${cnt}" "${cnt_base}" "${p.dataTripleCount}"`)
+            logError(`Missing arguments in formula 6: "${cnt}" "${cnt_base}" "${dataTripleCount}"`)
             logError(`Context: ${JSON.stringify(dtr, null, 2)}`)
           }
           if (!pdData) pdData = {}
