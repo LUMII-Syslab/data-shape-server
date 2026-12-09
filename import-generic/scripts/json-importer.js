@@ -7,18 +7,18 @@ const path = require('node:path')
 
 const { CC_REL_TYPE, CP_REL_TYPE, PP_REL_TYPE, NS_STATS_TYPE } = require('./type-constants')
 const { logInfo, logError, Counter } = require('./util.js')
+const { getPrefixCandidates } = require('./namespace-prefixes')
 
-const { DB_CONFIG, db } = require('../config');
+const { db } = require('../config');
 
-const dbSchema = process.env.DB_SCHEMA;
+let dbSchema;
+let targetSchemaName;
+let hasSharedPrefixList;
+let canRecordPrefixUse;
 const INPUT_FILE = process.env.INPUT_FILE;
 const registrySchema = process.env.REGISTRY_SCHEMA || 'public';
 
 const IMPORTER_VERSION = '2026-09-07';
-
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-let auto_ns_counter = 1;
 
 const NS_VALUE_TO_ID = new Map(); // prefix --> ns_id
 const NS_ID_TO_VALUE = new Map(); // ns_id --> prefix
@@ -28,10 +28,28 @@ const NS_ID_TO_NAME = new Map(); // ns_id -> abbr
 
 const NS_NAME_TO_VALUE = new Map(); // abbr --> prefix
 const NS_VALUE_TO_NAME = new Map(); // prefix --> abbr
+const recordedPrefixUses = new Set();
 
 const ASSUMED_PP_REL_COUNT = 100
 
+const forgetPrefix = id => {
+  if (!NS_ID_TO_NAME.has(id)) return;
+  const name = NS_ID_TO_NAME.get(id);
+  const value = NS_ID_TO_VALUE.get(id);
+  NS_ID_TO_NAME.delete(id);
+  NS_ID_TO_VALUE.delete(id);
+  NS_NAME_TO_ID.delete(name);
+  NS_NAME_TO_VALUE.delete(name);
+  NS_VALUE_TO_ID.delete(value);
+  NS_VALUE_TO_NAME.delete(value);
+  if (name === '') {
+    NS_NAME_TO_ID.delete(':');
+    NS_NAME_TO_VALUE.delete(':');
+  }
+}
+
 const rememberPrefix = (id, name, value) => {
+  forgetPrefix(id);
   NS_VALUE_TO_ID.set(value, id);
   NS_VALUE_TO_NAME.set(value, name);
   NS_ID_TO_VALUE.set(id, value);
@@ -59,29 +77,20 @@ function roundUpToSingleDigitPower(num) {
   // 3. Reconstruct d * 10^n
   return d * magnitude;
 }
-const generateAbbr = prefix => {
-  const P1 = /http:\/\/www\.w3\.org\/2002\/(\d+)\/owl#/;
-  let m = P1.exec(prefix);
-  if (m) {
-    return `owl_${m[1]}`;
-  }
-  return `n_${auto_ns_counter++}`;
-}
-
 const getAbbrFromTheWeb = async prefix => {
   // may also call `https://prefix.cc/reverse?uri=${prefix}&format=ttl`, e.g., https://prefix.cc/reverse?uri=http://xmlns.com/foaf/0.1/&format=ttl
   // const url = `https://prefix.cc/reverse?uri=${prefix}&format=ttl`;
   // broken certificate, degrading to http
-  const url = `http://prefix.cc/reverse?uri=${prefix}&format=ttl`;
+  const url = `http://prefix.cc/reverse?uri=${encodeURIComponent(prefix)}&format=ttl`;
 
   try {
     const resp = await fetch(url);
     if (resp.ok) {
       const text = await resp.text();
       // format '@prefix foaf: <http://xmlns.com/foaf/0.1/>.'
-      const P2 = /@prefix (\w+): (<.+>)./
+      const P2 = /@prefix\s+([\w.-]+):\s*<([^>]+)>\s*\./;
       let m = P2.exec(text);
-      if (m) {
+      if (m && m[2] === prefix) {
         logInfo(`Found abbreviation ${col.yellow(m[1])} for the prefix ${col.yellow(prefix)}`);
         return m[1];
       }
@@ -100,49 +109,78 @@ const getAbbrFromPublic = async prefixValue => {
   }
 }
 
-const getAbbrFromPublicList = async prefixValue => {
-  let r = await db.any(`select * from public.ns_list where ns = $1 order by id`, [prefixValue]);
-  if (r.length > 0) {
-    return r[0].prefix_main;
+const getAbbrFromPublicList = async namespace => {
+  if (!hasSharedPrefixList) return null;
+  const entry = await db.oneOrNone(`
+    SELECT prefix_main
+    FROM public.ns_list
+    WHERE ns = $1
+      AND nullif(btrim(prefix_main), '') IS NOT NULL
+    ORDER BY id
+    LIMIT 1
+  `, [namespace]);
+  return entry?.prefix_main;
+}
+
+const insertLocalPrefix = async (connection, namespace, preferredPrefix) => {
+  const generated = getPrefixCandidates(namespace);
+  const candidates = [...new Set([preferredPrefix, ...generated].filter(Boolean))];
+  const fallback = generated.at(-1);
+
+  for (let index = 0; ; index++) {
+    const name = candidates[index] ?? `${fallback}_${index - candidates.length + 2}`;
+    const inserted = await connection.oneOrNone(`
+      INSERT INTO ${dbSchema}.ns (value, name) VALUES ($1, $2)
+      ON CONFLICT DO NOTHING
+      RETURNING id, name, value
+    `, [namespace, name]);
+    if (inserted) {
+      return {
+        ...inserted,
+        generated: name !== preferredPrefix,
+        rejectedPrefix: index > 0 ? candidates[0] : null,
+      };
+    }
+
+    const existing = await connection.oneOrNone(`
+      SELECT id, name, value FROM ${dbSchema}.ns WHERE value = $1
+    `, [namespace]);
+    if (existing) return existing;
   }
 }
 
-const resolveNsPrefix = async (prefixValue, prefixAbbr = null) => {
+const recordNamespacePrefixUse = async (connection, { value, name, generated = false, rejectedPrefix = null }) => {
+  if (!canRecordPrefixUse) return null;
+  const { message } = await connection.one(`
+    SELECT public.record_namespace_prefix_use($1, $2, $3, $4, $5) AS message
+  `, [targetSchemaName, value, name, generated, rejectedPrefix]);
+  return message;
+};
+
+const resolveNsPrefix = async prefixValue => {
+  if (typeof prefixValue !== 'string' || !prefixValue) return null;
   if (NS_VALUE_TO_ID.has(prefixValue)) {
+    if (canRecordPrefixUse && !recordedPrefixUses.has(prefixValue)) {
+      await recordNamespacePrefixUse(db, { value: prefixValue, name: NS_VALUE_TO_NAME.get(prefixValue) });
+      recordedPrefixUses.add(prefixValue);
+    }
     return NS_VALUE_TO_ID.get(prefixValue);
   }
-  try {
-    let resolvedAbbr = prefixAbbr;
-    if (!resolvedAbbr) {
-      resolvedAbbr = await getAbbrFromPublicList(prefixValue);
-    }
-    if (!resolvedAbbr) {
-      resolvedAbbr = await getAbbrFromPublic(prefixValue);
-    }
-    if (!resolvedAbbr) {
-      resolvedAbbr = await getAbbrFromTheWeb(prefixValue);
-    }
-    if (!resolvedAbbr) {
-      resolvedAbbr = generateAbbr(prefixValue);
-    }
 
-    let id = (await db.one(
-      `INSERT INTO ${dbSchema}.ns (value, name) values ($1, $2)
-      ON CONFLICT ON CONSTRAINT ns_name_key
-      DO UPDATE SET value = $1
-      RETURNING id`,
-      [
-        prefixValue,
-        resolvedAbbr
-      ])).id;
+  const preferred = await getAbbrFromPublicList(prefixValue)
+    || await getAbbrFromPublic(prefixValue)
+    || await getAbbrFromTheWeb(prefixValue);
 
-    rememberPrefix(id, resolvedAbbr, prefixValue);
-
-    return id;
-
-  } catch (err) {
-    logError(err);
-  }
+  const assignPrefix = async connection => {
+    const local = await insertLocalPrefix(connection, prefixValue, preferred);
+    const message = await recordNamespacePrefixUse(connection, local);
+    return { local, message };
+  };
+  const { local, message } = canRecordPrefixUse ? await db.tx(assignPrefix) : await assignPrefix(db);
+  rememberPrefix(local.id, local.name, local.value);
+  recordedPrefixUses.add(local.value);
+  if (message) logInfo(message);
+  return local.id;
 }
 
 const splitIri = iri => {
@@ -171,7 +209,7 @@ const DATATYPES_BY_SHORT_IRI = new Map(); // abbr:localName -> datatype_id
 const resolveDatatypeByShortIri = shortIri => DATATYPES_BY_SHORT_IRI.get(shortIri);
 const resolveDatatypeByIri = iri => DATATYPES_BY_IRI.get(iri);
 
-const badDatatypeShortIriCollection = {}
+let badDatatypeShortIriCollection = {}
 const reportBadDatatypeShortIri = badIri => {
   if (badDatatypeShortIriCollection[badIri]) {
     badDatatypeShortIriCollection[badIri] += 1
@@ -219,7 +257,7 @@ const addDatatypeByShortIri = async shortIri => {
     return null;
   }
 
-  let ns_id = NS_NAME_TO_ID.get(abbr);
+  let ns_id = await resolveNsPrefix(prefix);
   let iri = `${prefix}${localName}`;
 
   return await addDatatype(iri, ns_id, localName, abbr);
@@ -239,6 +277,7 @@ const addDatatypeByIri = async iri => {
     return null;
   }
 
+  await resolveNsPrefix(prefix);
   let abbr = NS_ID_TO_NAME.get(ns_id);
 
   return await addDatatype(iri, ns_id, localName, abbr);
@@ -1749,7 +1788,7 @@ const postProcessingAfterImport = async (params) => {
   }
 
 }
-const missingPropertyCounter = new Counter('Missing properties')
+let missingPropertyCounter = new Counter('Missing properties')
 const getPropertyId = iri => {
   let id = PROPS_ID_BY_IRI.get(iri);
   if (!id) {
@@ -1789,7 +1828,7 @@ const addPrefixAbbr = async (prefixValue, prefixName) => {
     return;
   }
 
-  if (!/^(\w[a-z0-9]*)?:?$/.test(prefixName)) {
+  if (!/^(\w[a-z0-9_]*)?:?$/.test(prefixName)) {
     logError(`Bad prefix name ${prefixName}`);
     return;
   }
@@ -1812,14 +1851,15 @@ const addPrefixAbbr = async (prefixValue, prefixName) => {
       if (idName === idValue) {
         // nothing to do
       } else {
-        // delete idName, update idValue
-        await db.none(`delete from ${dbSchema}.ns where id = $1`, [idName]);
-        await db.none(`update ${dbSchema}.ns set name = $1, is_local = false where id = $2`, [normalizedName, idValue]);
+        await db.tx(async transaction => {
+          await transaction.none(`delete from ${dbSchema}.ns where id = $1`, [idName]);
+          await transaction.none(`update ${dbSchema}.ns set name = $1, is_local = false where id = $2`, [normalizedName, idValue]);
+        });
+        forgetPrefix(idName);
         rememberPrefix(idValue, normalizedName, prefixValue);
       }
     } else if (idName && !idValue) {
-      // update idName set idValue
-      await db.none(`update ${dbSchema}.ns set name = $1, is_local = false where id = $2`, [normalizedName, idName]);
+      await db.none(`update ${dbSchema}.ns set value = $1, is_local = false where id = $2`, [prefixValue, idName]);
       rememberPrefix(idName, normalizedName, prefixValue);
     } else if (!idName && idValue) {
       // update idValue set idName
@@ -1840,12 +1880,6 @@ const addPrefixAbbr = async (prefixValue, prefixName) => {
   } catch (err) {
     logError(err);
   }
-}
-
-const postponedPrefixes = [];
-const postponePrefixAbbr = (value, name) => {
-  postponedPrefixes.push({ value, name });
-  // TODO: re-check these at the end of import
 }
 
 const addOneParameter = async (param_name, param_value) => {
@@ -1921,8 +1955,8 @@ const findDefaultTreeProfileName = async () => {
 
 const addParameters = async (params) => {
   const parameters = {
-    display_name_default: process.env.SCHEMA_DISPLAY_NAME ?? process.env.DB_SCHEMA,
-    db_schema_name: process.env.DB_SCHEMA,
+    display_name_default: process.env.SCHEMA_DISPLAY_NAME ?? targetSchemaName,
+    db_schema_name: targetSchemaName,
     schema_description: process.env.SCHEMA_DESCRIPTION,
     endpoint_url: process.env.SPARQL_URL ?? params.endpointUrl,
     named_graph: process.env.NAMED_GRAPH ?? params.graphName,
@@ -1991,7 +2025,26 @@ const saveDumps = async () => {
 }
 
 const init = async () => {
+  for (const map of [
+    NS_VALUE_TO_ID, NS_ID_TO_VALUE, NS_NAME_TO_ID, NS_ID_TO_NAME, NS_NAME_TO_VALUE,
+    NS_VALUE_TO_NAME, DATATYPES_BY_IRI, DATATYPES_BY_SHORT_IRI, CLASSES, ANNOT_TYPES,
+    PROPS_ID_BY_IRI, PROPS_OBJ_BY_ID,
+  ]) map.clear();
+  recordedPrefixUses.clear();
+  badDatatypeShortIriCollection = {};
+  missingPropertyCounter = new Counter('Missing properties');
+
   try {
+    const prefixRegistry = await db.one(`
+      SELECT to_regclass('public.ns_list') IS NOT NULL AS has_shared_prefix_list,
+             to_regprocedure('public.record_namespace_prefix_use(text,text,text,boolean,text)') IS NOT NULL AS can_record_prefix_use
+    `);
+    hasSharedPrefixList = prefixRegistry.has_shared_prefix_list;
+    canRecordPrefixUse = prefixRegistry.can_record_prefix_use;
+    if (hasSharedPrefixList && !canRecordPrefixUse) {
+      logInfo('Apply the record_namespace_prefix_use database patch to save and track generated prefixes.');
+    }
+
     const nsData = await db.many(`SELECT * FROM ${dbSchema}.ns`);
     logInfo(`${col.yellow(nsData.length)} ns entries loaded`);
     for (let row of nsData) {
@@ -2011,7 +2064,9 @@ const init = async () => {
   }
 }
 
-const importFromJSON = async data => {
+const importFromJSON = async (data, schemaName = process.env.DB_SCHEMA) => {
+  targetSchemaName = schemaName;
+  dbSchema = `"${schemaName.replace(/"/g, '""')}"`;
   logInfo(`=== start importing JSON from ${INPUT_FILE} ===\n\n`, true);
 
   await init();
@@ -2019,9 +2074,7 @@ const importFromJSON = async data => {
   // prefixes
   if (data.Prefixes) {
     for (const pref of data.Prefixes) {
-      if (/^n\d+$/.test(pref.prefix)) {
-        postponePrefixAbbr(pref.namespace, pref.prefix);
-      } else {
+      if (!/^n\d+$/.test(pref.prefix)) {
         await addPrefixAbbr(pref.namespace, pref.prefix);
       }
     }

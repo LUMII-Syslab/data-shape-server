@@ -52,7 +52,7 @@ const dropSchema = async (schemaName, withoutConfirmation = false) => {
 
   console.log(`Dropping old schema ${schemaName}...`);
   try {
-    await db.none(`drop schema if exists ${schemaName} cascade;`);
+    await db.none('drop schema if exists $1:name cascade', [schemaName]);
     return true;
   } catch (err) {
     console.error(err);
@@ -65,7 +65,9 @@ const createSchema = async schemaName => {
   await $`pg_dump -E UTF8 -h ${DB_CONFIG.host} -p ${DB_CONFIG.port} -U ${DB_CONFIG.user} -n empty -f ${EMPTY_SCHEMA}.sql -d ${DB_CONFIG.database} `;
 
   // rename empty to schemaName
-  await $`psql -h ${DB_CONFIG.host} -p ${DB_CONFIG.port} -U ${DB_CONFIG.user} -d ${DB_CONFIG.database} -c "alter schema ${EMPTY_SCHEMA} rename to ${schemaName}"`
+  const quotedSchemaName = `"${schemaName.replace(/"/g, '""')}"`;
+  const renameSql = `alter schema ${EMPTY_SCHEMA} rename to ${quotedSchemaName}`;
+  await $`psql -h ${DB_CONFIG.host} -p ${DB_CONFIG.port} -U ${DB_CONFIG.user} -d ${DB_CONFIG.database} -c ${renameSql}`;
 
   // reload empty from file
   await $`psql -h ${DB_CONFIG.host} -p ${DB_CONFIG.port} -U ${DB_CONFIG.user} -f ${EMPTY_SCHEMA}.sql -d ${DB_CONFIG.database}`;
@@ -179,7 +181,7 @@ const doImportOneFile = async (jsonFilePath, schemaNameParam) => {
       process.exit(1);
     }
     try {
-      const dbSchemaIsEmpty = await db.any(`select * from ${schemaName}.classes limit 1`);
+      const dbSchemaIsEmpty = await db.any('select * from $1:name.classes limit 1', [schemaName]);
       if (dbSchemaIsEmpty.length > 0) {
         console.error(`Looks like the schema ${schemaName} is not empty; exiting`);
         process.exit(1);
@@ -205,7 +207,7 @@ const doImportOneFile = async (jsonFilePath, schemaNameParam) => {
     process.exit(1);
   }
   try {
-    effectiveParams = await importFromJSON(data);
+    effectiveParams = await importFromJSON(data, schemaName);
   } catch (err) {
     console.error('Error while importing data from JSON to DB schema');
     console.error(err);
@@ -213,7 +215,7 @@ const doImportOneFile = async (jsonFilePath, schemaNameParam) => {
   }
 
   if ((process.env.CALCULATE_DISPLAY_NAMES ?? '').toLocaleLowerCase() === 'true') {
-    await calculateDisplayNames();
+    await calculateDisplayNames(schemaName);
   }
 
   await registerImportedSchema(effectiveParams);

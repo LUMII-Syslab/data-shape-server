@@ -5,7 +5,6 @@ const ProgressBar = require('progress')
 
 const c = require('../config');
 const { DB_CONFIG, db, DRY_RUN } = c
-const dbSchema = process.env.DB_SCHEMA;
 
 // let LL = [ 'en', 'de', 'lv' ]
 let LL = (process.env.ANNOT_LANG_PRIORITIES ?? '').split(',').map(x => x.trim().toLowerCase()).filter(x => !!x)
@@ -57,15 +56,15 @@ const annotTypePrio = a => {
   else return 99
 }
 
-const nameIsTechnical = async (row, baseTable) => {
+const nameIsTechnical = async (row, baseTable, dbSchema) => {
   let dn = row.display_name
   let tailPos = dn.search(/_?\d+/)
   if (tailPos === -1) return false
 
   let head = dn.slice(0, tailPos)
   let similarCount = (await db.any(`select count(*)
-        from ${dbSchema}.${baseTable}
-        where display_name like $1`, [`${head}%`])
+        from $2:name.${baseTable}
+        where display_name like $1`, [`${head}%`, dbSchema])
   )[0].count
 
   return Number.parseInt(similarCount, 10) > tailPos
@@ -76,13 +75,13 @@ const PARAMS = [
   ['properties', 'property_annots', 'property_id'],
 ]
 
-async function calculateDisplayNames() {
+async function calculateDisplayNames(dbSchema = process.env.DB_SCHEMA) {
   if (DRY_RUN) console.log('running in dry mode')
 
   for (const [baseTable, annotTable, fkColumn] of PARAMS) {
     const rows = await db.any(`
-            select * from ${dbSchema}.${baseTable}
-            where display_name = local_name;`);
+            select * from $1:name.${baseTable}
+            where display_name = local_name;`, [dbSchema]);
 
     console.log(`${rows.length} rename candidates in ${dbSchema}.${baseTable}`)
 
@@ -91,14 +90,14 @@ async function calculateDisplayNames() {
     for (const row of rows) {
       bar.tick()
 
-      let isTechnical = await nameIsTechnical(row, baseTable)
+      let isTechnical = await nameIsTechnical(row, baseTable, dbSchema)
       if (!isTechnical) continue
 
       // vajag jaunu d_n
       let annotations = await db.any(`select type_id, language_code, annotation
-                from ${dbSchema}.${annotTable}
+                from $2:name.${annotTable}
                 -- join annot_types t on a.type_id = t.id
-                where ${fkColumn} = $1`, [row.id])
+                where ${fkColumn} = $1`, [row.id, dbSchema])
 
       // console.log(`${annotations.length} annotations found for ${baseTable} ${row.display_name}`)
 
@@ -117,9 +116,9 @@ async function calculateDisplayNames() {
 
       let newDisplayName = `[${bestAnnot} (${row.local_name})]`
       if (!DRY_RUN) {
-        await db.none(`update ${dbSchema}.${baseTable}
+        await db.none(`update $3:name.${baseTable}
                     set display_name = $2
-                    where id = $1`, [row.id, newDisplayName])
+                    where id = $1`, [row.id, newDisplayName, dbSchema])
       }
       // console.log(`new d_n in ${baseTable} is ${newDisplayName}`)
     }
