@@ -233,8 +233,28 @@ const doImportOneFile = async (jsonFilePath, schemaNameParam) => {
     }
   }
 
-  await registerImportedSchema(effectiveParams);
+  try {
+    const { installed } = await db.one(`
+      select exists (
+        select 1 from pg_catalog.pg_proc
+        where oid = to_regprocedure(format('%I.after_import()', $1)) and prokind = 'p'
+      ) as installed
+    `, [schemaName]);
+    if (installed) {
+      await db.tx(async transaction => {
+        await transaction.none('set local search_path to $1:name, pg_temp', [schemaName]);
+        await transaction.none('call $1:name.after_import()', [schemaName]);
+      });
+    } else {
+      console.log(`Skipping after_import() for schema "${schemaName}" because the procedure is unavailable.`);
+    }
+  } catch (err) {
+    console.error(`Error while running after_import() for schema "${schemaName}"`);
+    console.error(err);
+    process.exit(1);
+  }
 
+  await registerImportedSchema(effectiveParams);
 }
 
 const doImport = async () => {
