@@ -5,7 +5,7 @@ const fs = require('node:fs').promises
 
 const { importFromJSON } = require('./json-importer');
 const { registerImportedSchema } = require('./schema-registrar');
-const { calculateDisplayNames } = require('./display-name-calculator');
+const { calculateDisplayNames, requireDisplayNameProcedure } = require('./display-name-calculator');
 
 const { DB_CONFIG, db } = require('../config');
 
@@ -17,6 +17,7 @@ const overrideExistingSchema = (process.env.OVERRIDE_DB_SCHEMA || '').toLowerCas
   || (process.env.OVERRIDE_EXISTING || '').toLowerCase() === 'true';
 
 const withoutConfirmation = (process.env.WITHOUT_CONFIRMATION || '').toLowerCase() === 'true'
+const calculateDisplayNamesOnImport = (process.env.CALCULATE_DISPLAY_NAMES ?? '').toLowerCase() === 'true';
 
 const EMPTY_SCHEMA = 'empty'
 
@@ -155,6 +156,14 @@ const doImportOneFile = async (jsonFilePath, schemaNameParam) => {
   }
 
   const dbSchemaExists = await checkSchemaExists(schemaName);
+  if (calculateDisplayNamesOnImport && (zxMode || dbSchemaExists)) {
+    try {
+      await requireDisplayNameProcedure(zxMode ? EMPTY_SCHEMA : schemaName);
+    } catch (err) {
+      console.error(err.message);
+      process.exit(1);
+    }
+  }
   if (zxMode) {
     if (dbSchemaExists) {
       if (overrideExistingSchema) {
@@ -214,8 +223,14 @@ const doImportOneFile = async (jsonFilePath, schemaNameParam) => {
     process.exit(1);
   }
 
-  if ((process.env.CALCULATE_DISPLAY_NAMES ?? '').toLocaleLowerCase() === 'true') {
-    await calculateDisplayNames(schemaName);
+  if (calculateDisplayNamesOnImport) {
+    try {
+      await calculateDisplayNames(schemaName);
+    } catch (err) {
+      console.error('Error while calculating display names');
+      console.error(err);
+      process.exit(1);
+    }
   }
 
   await registerImportedSchema(effectiveParams);

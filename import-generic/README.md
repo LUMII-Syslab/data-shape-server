@@ -118,6 +118,11 @@ Setting priorities to namespaces will order the entities in code completion list
 
 By default, class and property local names are used also as their display names. If all or part of these local names are technical, like `Q123`, and these classes or properties have annotations, there is an option to build display names from these annotations.
 
+Install [the display-name procedure](../db-templates/patches/patch-003-calculate-display-names.pgsql)
+on the `empty` template before cloning it. Automatic imports inherit this procedure. For manual
+imports and standalone calculation, the target schema must contain the updated procedure. To
+install it in an existing schema, use its name in place of `empty` in the patch.
+
 You can initiate the display name generation as part of the schema import, including
 
 ```bash
@@ -136,14 +141,14 @@ node scripts/display-name-calculator.js
 The `.env` file has the same format as above.
 
 
-If the display names already have been generated, you can reset them via SQL executing the following commands:
+To recompute existing display names, call the procedure in the target schema with the override
+option set to `true`.
 
 ```sql
-update YOUR_SCHEMA_NAME.classes set display_name = local_name;
-update YOUR_SCHEMA_NAME.properties set display_name = local_name;
+CALL your_schema_name.calculate_display_names(true);
 ```
 
-After that, you can repeat the display name generation as shown above.
+The client passes `ANNOT_LANG_PRIORITIES` for its call. A direct SQL call prefers English by default.
 
 ## Acknowledgements
 

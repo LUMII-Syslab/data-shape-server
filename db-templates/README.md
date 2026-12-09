@@ -30,6 +30,12 @@ psql dss < public-template-v2.pgsql
 psql dss < empty-template.pgsql
 ```
 
+For display-name generation during import, install the procedure on the template before cloning it.
+
+```
+psql dss -f patches/patch-003-calculate-display-names.pgsql
+```
+
 If all the above commands executed successfully then the DSS database is ready.
 
 To import schemata for your endpoints, see the folder [import-small](../import-small/) in this repository.
