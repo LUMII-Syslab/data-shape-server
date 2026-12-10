@@ -117,6 +117,7 @@ const getPropertiesNew = async (schema, params) => {
       else
         whereListB_2.push("false");
     }
+    return out_prop_ids.length > 0 && in_prop_ids.length > 0;
   }
   async function formSql() {
 
@@ -124,11 +125,14 @@ const getPropertiesNew = async (schema, params) => {
 FROM ${schema}.${viewname_out} v ${contextA_2} WHERE ${whereListA_2.join(' and ')} ) aa order by ${orderByPref} o desc LIMIT $1`;
 
     if (!only_out) {
+      const penalty = fallbackRanking?.penalty;
+      const rankScore = penalty === undefined ? 'o' :
+        `o * CASE WHEN mark = '${fallbackRanking.direction}' THEN ${penalty} ELSE 1 END`;
       sql = `SELECT aa.* FROM (
 SELECT 'out' as mark, ${cardA} as x_max_cardinality, v.*, ${strAo} as o FROM ${schema}.${viewname_out} v ${contextA_2} WHERE ${whereListA_2.join(' and ')}
 UNION ALL
 SELECT 'in' as mark, ${cardB} as x_max_cardinality, v.*, ${strBo} as o  FROM ${schema}.${viewname_in} v ${contextB_2} WHERE ${whereListB_2.join(' and ')} ) aa
-order by ${orderByPref} o desc LIMIT $1`;
+order by ${orderByPref} ${rankScore} desc LIMIT $1`;
     }
 
     if (viewname_out == 'v_cp_targets_single') {
@@ -163,7 +167,6 @@ order by ${orderByPref} o desc LIMIT $1`;
   const orderByPref = (util.getIsBasicOrder(params) ? `case when ${util.getDeferredProperties(params)} then 0.5 else basic_order_level end, ` : '');
   let r = { data: [], complete: false };
   let sql;
-  let use_pp_rels = util.getUsePP(params);
   const simplePrompt = util.getSimplePrompt(params);
   const isLinksWithTargets = util.isLinksWithTargets(params);
   const class_pairs_info = await db.any(`SELECT count(*) FROM ${schema}.cpc_rels`);
@@ -183,6 +186,7 @@ order by ${orderByPref} o desc LIMIT $1`;
   let strOrderField = 'cnt';
   let strAo = '';
   let strBo = '';
+  let fallbackRanking;
   let cardA = 'v.max_cardinality';
   let cardB = 'v.inverse_max_cardinality';
   let newPListFrom = { in: [], out: [] };
@@ -230,7 +234,8 @@ order by ${orderByPref} o desc LIMIT $1`;
       }
     }
     else {
-      if (classType(classFrom) === 'b') {
+      const hasClassContext = classType(classFrom) === 'b';
+      if (hasClassContext) {
         contextA = `, ${schema}.v_cp_rels_card r`;
         contextB = `, ${schema}.v_cp_rels_card r`;
         whereListA.push(`property_id = v.id and r.type_id = 2 and class_id = ${classFrom[0].id}`);
@@ -247,136 +252,142 @@ order by ${orderByPref} o desc LIMIT $1`;
 
       if (newPListFrom.in.length > 0 || newPListFrom.out.length > 0) {  // Ir propertijas apkārtnē
         const mainProp = await findMainProperty(schema, newPListFrom, newPListTo);
-        console.log("--------galvenā propertija----------")
-        console.log(mainProp)
-        //const col_info = await db.any(`SELECT count(*) FROM information_schema."columns"  where table_schema = '${schema}' and table_name = 'properties' and column_name = 'has_followers_ok'`);
-        //if ( col_info[0].count > 0) {
-        let col_info = await util.columnChecking(schema, 'properties', 'has_followers_ok');
-        if (col_info) {
-          const mainPropInfo = await db.any(`SELECT * FROM ${schema}.properties where id = ${mainProp.id}`);
-          console.log(mainPropInfo)
-          use_pp_rels = mainPropInfo[0].has_followers_ok && mainPropInfo[0].has_outgoing_props_ok && mainPropInfo[0].has_incoming_props_ok;
-        }
+        const [mainProperty = {}] = await db.any(`SELECT * FROM ${schema}.properties WHERE id = $1`, [mainProp.id]);
+        const mainIsIncoming = mainProp.type === 'in';
+        const hasPredecessorFlag = mainProperty.has_predecessors_ok !== undefined;
+        const hasDirectionFlags = hasPredecessorFlag || mainProperty.has_followers_ok !== undefined;
+        const predecessorsOK = hasPredecessorFlag
+          ? mainProperty.has_predecessors_ok
+          : mainProperty.has_followers_ok === true && mainProperty.has_outgoing_props_ok === true && mainProperty.has_incoming_props_ok === true;
+        const useLegacyPairs = !hasDirectionFlags && Boolean(util.getUsePP(params));
+        const useOutgoingPairs = hasDirectionFlags
+          ? (mainIsIncoming ? mainProperty.has_followers_ok : mainProperty.has_outgoing_props_ok) === true
+          : useLegacyPairs;
+        const useIncomingPairs = !only_out && (hasDirectionFlags
+          ? (mainIsIncoming ? mainProperty.has_incoming_props_ok : predecessorsOK) === true
+          : useLegacyPairs);
 
-        if (use_pp_rels) {
-          if (contextA === '') {  // Ir tikai properijas
-
+        if (useOutgoingPairs || useIncomingPairs) {
+          const pairConditionA = mainIsIncoming
+            ? `v.id = r.property_2_id and r.type_id = 1 and property_1_id = ${mainProp.id}`
+            : `v.id = r.property_2_id and r.type_id = 2 and property_1_id = ${mainProp.id}`;
+          const pairConditionB = mainIsIncoming
+            ? `v.id = r.property_2_id and r.type_id = 3 and property_1_id = ${mainProp.id}`
+            : `v.id = r.property_1_id and r.type_id = 1 and property_2_id = ${mainProp.id}`;
+          if (!hasClassContext) {
             newPListFrom.in = newPListFrom.in.filter(item => item !== mainProp.id);
             newPListFrom.out = newPListFrom.out.filter(item => item !== mainProp.id);
 
-            contextA = `, ${schema}.pp_rels r`;
-            contextB = `, ${schema}.pp_rels r`;
-            contextA_2 = contextA;
-            contextB_2 = contextB;
-            if (mainProp.type === 'in') {
-              whereListA.push(`v.id = r.property_2_id and r.type_id = 1 and property_1_id = ${mainProp.id}`);
-              whereListB.push(`v.id = r.property_2_id and r.type_id = 3 and property_1_id = ${mainProp.id}`);
-              whereListA_2.push(`v.id = r.property_2_id and r.type_id = 1 and property_1_id = ${mainProp.id}`);
-              whereListB_2.push(`v.id = r.property_2_id and r.type_id = 3 and property_1_id = ${mainProp.id}`);
+            if (useOutgoingPairs) {
+              contextA = `, ${schema}.pp_rels r`;
+              contextA_2 = contextA;
+              whereListA.push(pairConditionA);
+              whereListA_2.push(pairConditionA);
+              if (strOrderField == 'cnt') strAo = 'r.cnt';
+              if (strOrderField == 'object_cnt') strAo = '1.0 * r.cnt / v.cnt * v.object_cnt';
+              if (strOrderField == 'data_cnt') strAo = '1.0 * r.cnt / v.cnt * v.data_cnt';
             }
-            if (mainProp.type === 'out') {
-              whereListA.push(`v.id = r.property_2_id and r.type_id = 2 and property_1_id = ${mainProp.id}`);
-              whereListB.push(`v.id = r.property_1_id and r.type_id = 1 and property_2_id = ${mainProp.id}`);
-              whereListA_2.push(`v.id = r.property_2_id and r.type_id = 2 and property_1_id = ${mainProp.id}`);
-              whereListB_2.push(`v.id = r.property_1_id and r.type_id = 1 and property_2_id = ${mainProp.id}`);
-            }
-
-            if (strOrderField == 'cnt') {
-              strAo = 'r.cnt';
+            if (useIncomingPairs) {
+              contextB = `, ${schema}.pp_rels r`;
+              contextB_2 = contextB;
+              whereListB.push(pairConditionB);
+              whereListB_2.push(pairConditionB);
               strBo = 'r.cnt';
             }
-            if (strOrderField == 'object_cnt') {
-              strAo = '1.0 * r.cnt / v.cnt * v.object_cnt';
-              strBo = 'r.cnt';
-            }
-            if (strOrderField == 'data_cnt') {
-              strAo = '1.0 * r.cnt / v.cnt * v.data_cnt ';
-              strBo = 'r.cnt';
-            }
+          } else if (hasDirectionFlags) {
+            if (useOutgoingPairs) whereListA.push(`EXISTS (SELECT 1 FROM ${schema}.pp_rels r WHERE ${pairConditionA})`);
+            if (useIncomingPairs) whereListB.push(`EXISTS (SELECT 1 FROM ${schema}.pp_rels r WHERE ${pairConditionB})`);
           }
 
           if (!simplePrompt) {  // pieliek pārējās propertijas klāt
             if (newPListFrom.in.length > 0)
               newPListFrom.in.forEach(element => {
-                whereListA.push(`v.id in (SELECT property_2_id FROM ${schema}.pp_rels r WHERE r.type_id = 1 and property_1_id = ${element} order by property_2_id)`);
-                whereListB.push(`v.id in (SELECT property_2_id FROM ${schema}.pp_rels r WHERE r.type_id = 3 and property_1_id = ${element} order by property_2_id)`);
+                if (hasDirectionFlags && element === mainProp.id) return;
+                if (useOutgoingPairs) whereListA.push(`v.id in (SELECT property_2_id FROM ${schema}.pp_rels r WHERE r.type_id = 1 and property_1_id = ${element} order by property_2_id)`);
+                if (useIncomingPairs) whereListB.push(`v.id in (SELECT property_2_id FROM ${schema}.pp_rels r WHERE r.type_id = 3 and property_1_id = ${element} order by property_2_id)`);
               });
             if (newPListFrom.out.length > 0)
               newPListFrom.out.forEach(element => {
-                whereListA.push(`v.id in (SELECT property_2_id FROM ${schema}.pp_rels r WHERE r.type_id = 2 and property_1_id = ${element} order by property_2_id)`);
-                whereListB.push(`v.id in (SELECT property_1_id FROM ${schema}.pp_rels r WHERE r.type_id = 1 and property_2_id = ${element} order by property_1_id)`)
+                if (hasDirectionFlags && element === mainProp.id) return;
+                if (useOutgoingPairs) whereListA.push(`v.id in (SELECT property_2_id FROM ${schema}.pp_rels r WHERE r.type_id = 2 and property_1_id = ${element} order by property_2_id)`);
+                if (useIncomingPairs) whereListB.push(`v.id in (SELECT property_1_id FROM ${schema}.pp_rels r WHERE r.type_id = 1 and property_2_id = ${element} order by property_1_id)`);
               });
           }
         }
-        else {
-          if (contextA === '' && !simplePrompt) { // Ir tikai propertijas bet nav pp_rels
-            const mainPropObj = await db.any(`SELECT * FROM ${schema}.v_properties_ns WHERE id = ${mainProp.id}`);
+
+        const fallbackOut = !useOutgoingPairs;
+        const fallbackIn = !only_out && !useIncomingPairs;
+        if (fallbackOut || fallbackIn) {
+          if (!hasClassContext && (hasDirectionFlags || !simplePrompt)) { // Ir tikai propertijas bet nav pp_rels
             let class_id_list = [];
 
             if (mainProp.type === 'in') {
-              if (mainPropObj[0].range_class_id !== null) {
-                class_id_list.push(mainPropObj[0].range_class_id);
+              if (mainProperty.range_class_id != null) {
+                class_id_list.push(mainProperty.range_class_id);
               }
               else {
-                const classList = await db.any(`SELECT class_id FROM ${schema}.cp_rels where property_id = ${mainProp.id} and type_id = 1 order by class_id`);
+                const classList = await db.any(`SELECT class_id FROM ${schema}.cp_rels where property_id = $1 and type_id = 1 order by class_id`, [mainProp.id]);
                 if (classList.length > 0) // TODO ko darīt, ja galvenajai propertijai nav klašu
                   class_id_list = classList.map(v => v.class_id);
               }
             }
 
             if (mainProp.type === 'out') {
-              if (mainPropObj[0].domain_class_id !== null) {
-                class_id_list.push(mainPropObj[0].domain_class_id);
+              if (mainProperty.domain_class_id != null) {
+                class_id_list.push(mainProperty.domain_class_id);
               }
               else {
-                const classList = await db.any(`SELECT class_id FROM ${schema}.cp_rels where property_id = ${mainProp.id} and type_id = 2 order by class_id`);
-                if (classList.length > 0) // TODO ko darīt, ja galvenajai propertijai nav klašu
+                const classList = await db.any(`SELECT class_id FROM ${schema}.cp_rels where property_id = $1 and type_id = 2 order by class_id`, [mainProp.id]);
+                if (classList.length > 0)
                   class_id_list = classList.map(v => v.class_id);
               }
             }
-            // }
 
             console.log("--------klašu saraksts----------")
             console.log(class_id_list)
 
             if (class_id_list.length > 0) {
+              if (fallbackOut) {
+                const propListA = await db.any(`SELECT distinct property_id FROM ${schema}.cp_rels where ${util.formWherePart('class_id', 'in', class_id_list, 0)} and type_id = 2 order by property_id`);
+                if (propListA.length > 0)
+                  whereListA.push(util.formWherePart('v.id', 'in', propListA.map(v => v.property_id), 0));
+                else
+                  whereListA.push('false');
+              }
 
-              const propListA = await db.any(`SELECT distinct property_id FROM ${schema}.cp_rels where ${util.formWherePart('class_id', 'in', class_id_list, 0)} and type_id = 2 order by property_id`);
-              if (propListA.length > 0)
-                whereListA.push(util.formWherePart('v.id', 'in', propListA.map(v => v.property_id), 0));
-              else
-                whereListA.push('false');
-
-              const propListB = await db.any(`SELECT distinct property_id FROM ${schema}.cp_rels where ${util.formWherePart('class_id', 'in', class_id_list, 0)} and type_id = 1 order by property_id`);
-              if (propListB.length > 0)
-                whereListB.push(util.formWherePart('v.id', 'in', propListB.map(v => v.property_id), 0));
-              else
-                whereListB.push('false');
-
-              //strAo = 'v.cnt';  // TODO padomāt, kāpēc šādi bija ielikts
-              //strBo = 'v.cnt';
-
+              if (fallbackIn) {
+                const propListB = await db.any(`SELECT distinct property_id FROM ${schema}.cp_rels where ${util.formWherePart('class_id', 'in', class_id_list, 0)} and type_id = 1 order by property_id`);
+                if (propListB.length > 0)
+                  whereListB.push(util.formWherePart('v.id', 'in', propListB.map(v => v.property_id), 0));
+                else
+                  whereListB.push('false');
+              }
             }
-
           }
         }
+        const contextCount = Number(mainProperty.cnt ?? NaN);
+        if (!hasClassContext && !only_out && useOutgoingPairs !== useIncomingPairs &&
+            Number.isFinite(contextCount) && contextCount >= 0) {
+          fallbackRanking = { direction: fallbackOut ? 'out' : 'in', contextCount };
+        }
       }
-      if (strAo === '') {
-        const ot = (contextA == '' ? 'v.' : 'r.');
-        strAo = `${ot}${strOrderField}`;
-        strBo = `${ot}${strOrderField}`;
-      }
+      strAo ||= `${contextA === '' ? 'v' : 'r'}.${strOrderField}`;
+      strBo ||= `${contextB === '' ? 'v' : 'r'}.${strOrderField}`;
 
-      await generateWhereList();
+      const hasBothDirections = await generateWhereList();
+      if (hasBothDirections && fallbackRanking) {
+        const { total_count } = await db.one(`SELECT sum(cnt) AS total_count FROM ${schema}.properties`);
+        const total = Number(total_count);
+        if (Number.isFinite(total) && total > 0) {
+          fallbackRanking.penalty = Math.min(1, fallbackRanking.contextCount / total) ** 0.75;
+        }
+      }
     }
     //console.log(whereListA_2);
     //console.log(whereListB_2);
     // ****
-    if (strAo === '') {
-      const ot = (contextA == '' ? 'v.' : 'r.')
-      strAo = `${ot}${strOrderField}`;
-      strBo = `${ot}${strOrderField}`;
-    }
+    strAo ||= `v.${strOrderField}`;
+    strBo ||= `v.${strOrderField}`;
 
     if (util.isLinksWithTargets(params)) {
       if (classType(classFrom) === 'b') {
