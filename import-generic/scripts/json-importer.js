@@ -708,6 +708,11 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
       has_followers_ok = true
     }
 
+    if (Number.isInteger(p.hasPredecessorsOK)) {
+      if (!pData) pData = {}
+      pData.has_predecessors_ok = p.hasPredecessorsOK
+    }
+
     let has_incoming_props_ok = false
     if (p.hasIncomingPropertiesOK || p.hasIncomingPropertiesOK === 0) {
       if (!pData) pData = {}
@@ -1656,6 +1661,43 @@ const addCountsFromReversePP = async p => {
   }
 }
 
+const setPredecessorQuality = async () => {
+  const { has_column } = await db.one(`
+    SELECT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = $1 AND table_name = 'properties' AND column_name = 'has_predecessors_ok'
+    ) AS has_column
+  `, [targetSchemaName]);
+
+  // Every property's follower check can contribute to another property's predecessors.
+  await db.none(`
+    WITH estimate AS (
+      SELECT coalesce(min(
+        CASE WHEN jsonb_typeof(data -> 'has_followers_ok') = 'number'
+             THEN (data ->> 'has_followers_ok')::numeric
+             ELSE 0 END
+      ), 0) AS code
+      FROM ${dbSchema}.properties
+    ), predecessor_quality AS (
+      SELECT id,
+             CASE WHEN jsonb_typeof(data -> 'has_predecessors_ok') = 'number'
+                       AND (data -> 'has_predecessors_ok_estimated') IS DISTINCT FROM 'true'::jsonb
+                  THEN (data ->> 'has_predecessors_ok')::numeric
+             END AS extracted_code
+      FROM ${dbSchema}.properties
+    )
+    UPDATE ${dbSchema}.properties AS property
+    SET data = CASE WHEN quality.extracted_code IS NOT NULL THEN property.data
+                    ELSE coalesce(nullif(property.data, 'null'::jsonb), '{}'::jsonb)
+                         || jsonb_build_object('has_predecessors_ok', estimate.code,
+                                               'has_predecessors_ok_estimated', true)
+               END
+        ${has_column ? ', has_predecessors_ok = coalesce(quality.extracted_code, estimate.code) > 0' : ''}
+    FROM predecessor_quality AS quality CROSS JOIN estimate
+    WHERE property.id = quality.id
+  `);
+};
+
 const postProcessingAfterImport = async (params) => {
   logInfo('Post processing imported schema');
   logInfo('Import parameters:', params);
@@ -2141,6 +2183,8 @@ const importFromJSON = async (data, schemaName = process.env.DB_SCHEMA) => {
       await addCountsFromReversePP(p);
       propsReverse.tick();
     }
+
+    await setPredecessorQuality();
   }
   // schema parameters
   /*
