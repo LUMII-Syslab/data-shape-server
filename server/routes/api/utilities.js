@@ -447,27 +447,27 @@ const parseName = (name, localNS) => {
 }
 
 const getClassByName = async (cName, schema, params) => {
-  let r;
+  let r = [];
   const localNS = await getLocalNamespace(schema);
-  //cName = cName.replace(' ','');
-  if (cName.includes('://')) {
+  const hasIriSeparator = cName.includes('://');
+  if (hasIriSeparator) {
     r = await db.any(`SELECT * FROM ${schema}.v_classes_ns WHERE iri = $1 order by cnt desc limit 1`, [cName]);
   }
-  else {
+  if (r.length === 0) {
     if (params.main.has_classification_property && cName.substring(0, 1) == '(') {
-      cName = cName.replace(' ', '');
-      const ad = cName.substring(1, cName.indexOf(')'));
-      const restName = cName.substring(cName.indexOf(')') + 1, cName.length);
+      const adornmentEnd = cName.indexOf(')');
+      const ad = cName.substring(1, adornmentEnd);
+      const restName = cName.substring(adornmentEnd + 1).replace(/^ /, '');
       const parsedName = parseName(restName, localNS);
       r = await db.any(`SELECT * FROM ${schema}.v_classes_ns WHERE ( CONCAT(prefix, ':', display_name) = $2 or CONCAT(prefix, ':', local_name) = $2) and classification_adornment = $1 order by cnt desc limit 1`, [ad, parsedName.fullName]);
-      if (r.length === 0 && !parsedName.hasPrefix)
+      if (r.length === 0 && (!parsedName.hasPrefix || hasIriSeparator))
         r = await db.any(`SELECT * FROM ${schema}.v_classes_ns WHERE ( display_name = $2 or  local_name = $2) and classification_adornment = $1 order by cnt desc limit 1`, [ad, parsedName.name]);
 
     }
     else {
-      parsedName = parseName(cName, localNS);
+      const parsedName = parseName(cName, localNS);
       r = await db.any(`SELECT * FROM ${schema}.v_classes_ns WHERE ( CONCAT(prefix, ':', display_name) = $1 or CONCAT(prefix, ':', local_name) = $1) order by cnt desc limit 1`, [parsedName.fullName]);
-      if (r.length === 0 && !parsedName.hasPrefix)
+      if (r.length === 0 && (!parsedName.hasPrefix || hasIriSeparator))
         r = await db.any(`SELECT * FROM ${schema}.v_classes_ns WHERE ( display_name = $1 or  local_name = $1) order by cnt desc limit 1`, [parsedName.name]);
 
     }
@@ -484,18 +484,19 @@ const getClassByName = async (cName, schema, params) => {
 }
 
 const getPropertyByName = async (pName, schema, params) => {
-  let r;
+  let r = [];
   let localNS = await getLocalNamespace(schema);
   if (getSchemaType(params) == 'wikidata')
     localNS.name = 'wdt';
 
-  if (pName.includes('://')) {
+  const hasIriSeparator = pName.includes('://');
+  if (hasIriSeparator) {
     r = await db.any(`SELECT id FROM ${schema}.v_properties_ns WHERE iri = $1 order by cnt desc limit 1`, [pName]);
   }
-  else {
+  if (r.length === 0) {
     const parsedName = parseName(pName, localNS);
     r = await db.any(`SELECT id FROM ${schema}.v_properties_ns where CONCAT(prefix, ':', display_name) = $1 or CONCAT(prefix, ':', local_name) = $1 order by cnt desc limit 1`, [parsedName.fullName]);
-    if (r.length === 0 && !parsedName.hasPrefix)
+    if (r.length === 0 && (!parsedName.hasPrefix || hasIriSeparator))
       r = await db.any(`SELECT id FROM ${schema}.v_properties_ns v  WHERE ( v.display_name = $1 or v.local_name = $1) order by v.cnt desc limit 1`, [pName]);
   }
 
