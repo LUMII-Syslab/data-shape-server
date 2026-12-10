@@ -1706,33 +1706,19 @@ const postProcessingAfterImport = async (params) => {
     }
 
 
-    // Šeit #3 ir iri galvenajai (pirmajai) klasifikācijas propertijai, meklējot vispirms pa
-    //  principalClassificationProperties un tad ja neatrod, tad pa classificationPropertiesWithConnectionsOnly
-    //  (simpleClassificationProperties nebūtu jāskatās);
-    //
-    // katrā no šīm grupām: ja ir rdf:type, tad ņem to; ja rdf:type nav, bet ir cita(s), tad ņem no saraksta pirmo.
-
+    // Choose the default from the principal classifiers, preferring rdf:type.
+    // With no principal classifier, use rdf:type as the default.
     const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
-    let n3iri;
-    const p1 = params.principalClassificationProperties ?? [];
-    if (p1.length > 0) {
-      if (p1.includes(RDF_TYPE)) {
-        n3iri = RDF_TYPE;
-      } else {
-        n3iri = p[0];
-      }
-    }
-
-    // ko darīt, ja n3iri joprojām nav?
-    if (!n3iri) {
-      n3iri = RDF_TYPE;
-    }
+    const principalClassifiers = params.principalClassificationProperties ?? [];
+    const defaultClassifierIri = principalClassifiers.includes(RDF_TYPE)
+      ? RDF_TYPE
+      : principalClassifiers[0] || RDF_TYPE;
 
     const sql3 = `update ${dbSchema}.properties
             set classif_prefix = local_name
             where id in (select classification_property_id from ${dbSchema}.classes)
                 and not (iri = $1)`;
-    await db.none(sql3, [n3iri]);
+    await db.none(sql3, [defaultClassifierIri]);
 
 
     const sql4 = `update ${dbSchema}.classes
