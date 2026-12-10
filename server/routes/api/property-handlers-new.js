@@ -461,6 +461,10 @@ order by ${orderByPref} o desc LIMIT $1`;
             sql_list.push(sql_0);
           }
 
+          if (sql_list.length === 0) {
+            return { data: [], complete: true, params };
+          }
+
           sql_0 = `SELECT aa.* FROM ( ${sql_list.join(' UNION ')} ) aa where o > 0 order by  o desc LIMIT $1`;
         }
         else {
