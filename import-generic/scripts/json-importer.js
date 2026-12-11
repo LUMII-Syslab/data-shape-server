@@ -1671,13 +1671,20 @@ const setPredecessorQuality = async () => {
 
   // Every property's follower check can contribute to another property's predecessors.
   await db.none(`
-    WITH estimate AS (
-      SELECT coalesce(min(
-        CASE WHEN jsonb_typeof(data -> 'has_followers_ok') = 'number'
-             THEN (data ->> 'has_followers_ok')::numeric
-             ELSE 0 END
-      ), 0) AS code
+    WITH follower_quality AS (
+      SELECT CASE WHEN jsonb_typeof(data -> 'has_followers_ok') = 'number'
+                  THEN (data ->> 'has_followers_ok')::numeric
+                  ELSE 0 END AS code
       FROM ${dbSchema}.properties
+    ), estimate AS (
+      SELECT CASE
+               WHEN min(code) IN (0, 1)
+                 AND count(*) FILTER (WHERE code IN (0, 1)) <= count(*) * 0.10 THEN 2
+               WHEN min(code) = 0
+                 AND count(*) FILTER (WHERE code = 0) <= count(*) * 0.10 THEN 1
+               ELSE coalesce(min(code), 0)
+             END AS code
+      FROM follower_quality
     ), predecessor_quality AS (
       SELECT id,
              CASE WHEN jsonb_typeof(data -> 'has_predecessors_ok') = 'number'
