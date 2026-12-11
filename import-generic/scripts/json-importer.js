@@ -462,7 +462,18 @@ const addClassSuperclasses = async c => {
 }
 
 const ANNOT_TYPES = new Map(); // iri -> annot_type_id
+const ANNOT_NAMESPACE_FALLBACKS = new Map([
+  ['rdf', 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'],
+  ['rdfs', 'http://www.w3.org/2000/01/rdf-schema#'],
+  ['skos', 'http://www.w3.org/2004/02/skos/core#'],
+]);
 const getOrRegisterAnnotationType = async iri => {
+  const shortIri = typeof iri === 'string' && /^([^:\s]*):([^/\s]\S*)$/.exec(iri);
+  if (shortIri) {
+    const [, prefix, localName] = shortIri;
+    const namespace = NS_NAME_TO_VALUE.get(prefix || ':') ?? ANNOT_NAMESPACE_FALLBACKS.get(prefix);
+    if (namespace) iri = namespace + localName;
+  }
   let type_id = ANNOT_TYPES.get(iri);
   if (type_id) return type_id;
 
