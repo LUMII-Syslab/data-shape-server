@@ -64,19 +64,18 @@ const rememberPrefix = (id, name, value) => {
 }
 
 
-function roundUpToSingleDigitPower(num) {
+function roundUpToSignificantDigits(num, digits = 1) {
   if (num <= 0) return 0;
-
-  // 1. Find the exponent (n)
-  const exponent = Math.floor(Math.log10(num));
-  const magnitude = Math.pow(10, exponent);
-
-  // 2. Extract and round 'd' up to the next integer
-  const d = Math.ceil(num / magnitude);
-
-  // 3. Reconstruct d * 10^n
-  return d * magnitude;
+  const magnitude = 10 ** Math.max(0, Math.floor(Math.log10(num)) - digits + 1);
+  return Math.ceil(num / magnitude) * magnitude;
 }
+
+function collectPairCounts(counts, pairs) {
+  for (const { propertyName, tripleCount } of pairs ?? []) {
+    if (tripleCount > (counts.get(propertyName) ?? 0)) counts.set(propertyName, tripleCount)
+  }
+}
+
 const getAbbrFromTheWeb = async prefix => {
   // may also call `https://prefix.cc/reverse?uri=${prefix}&format=ttl`, e.g., https://prefix.cc/reverse?uri=http://xmlns.com/foaf/0.1/&format=ttl
   // const url = `https://prefix.cc/reverse?uri=${prefix}&format=ttl`;
@@ -569,16 +568,11 @@ function isDefined(num) {
  * @param {*} data_cnt data triple count obtained
  * @returns fixed counts as { cnt, object_cnt, data_cnt }
  */
-function fix_cnt_values(p_cnt, p_object_cnt, p_data_cnt, { maxTripleCountRounded, objectTripleRatio } = {}) {
+function fix_cnt_values(p_cnt, p_object_cnt, p_data_cnt, { objectTripleRatio } = {}) {
   let cnt = p_cnt;
   let object_cnt = p_object_cnt ?? undefined;
   let data_cnt = p_data_cnt ?? undefined;
   let pData;
-
-  if (!cnt && maxTripleCountRounded) {
-    cnt = maxTripleCountRounded;
-    pData = { triple_count_inserted: true }
-  }
 
   if (object_cnt && object_cnt > cnt) {
     if (!pData) pData = {}
@@ -640,7 +634,7 @@ function estimateClassPairCount(property, source, target) {
 
 const PROPS_ID_BY_IRI = new Map(); // iri -> property_id
 const PROPS_OBJ_BY_ID = new Map(); // id -> property
-const addProperty = async (p, { maxTripleCountRounded }) => {
+const addProperty = async (p, propertyCount) => {
   // ?localName: "julPrecipitationDays"
   // ?namespace: "http://dbpedia.org/property/"
   // fullName: "http://dbpedia.org/property/julPrecipitationDays"
@@ -669,11 +663,12 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
 
   try {
     let { cnt, object_cnt, data_cnt, pData } = fix_cnt_values(
-      p.tripleCount,
+      propertyCount,
       p.objectTripleCount,
       p.dataTripleCount,
-      { maxTripleCountRounded, objectTripleRatio: p.objectTripleRatio },
+      { objectTripleRatio: p.objectTripleRatio },
     );
+    if (cnt !== p.tripleCount) pData = { ...pData, triple_count_inserted: true }
 
     let domain_class_id = null;
     // if (p.closedDomain && p.SourceClasses) {
@@ -1412,10 +1407,10 @@ const addProperty = async (p, { maxTripleCountRounded }) => {
 
 }
 
-const capPropertyPairCount = (cnt, otherCount) => {
+const capPropertyPairCount = (cnt, otherCount, reducedCap = true) => {
   if (!Number.isFinite(otherCount) || otherCount < 0) return cnt
-  // For integer counts, this is floor(4 * otherCount / 5).
-  return Math.min(cnt, otherCount - Math.ceil(otherCount / 5))
+  // Subtracting ceil(otherCount / 5) gives exactly floor(4 * otherCount / 5).
+  return Math.min(cnt, reducedCap ? otherCount - Math.ceil(otherCount / 5) : otherCount)
 }
 
 const estimatePropertyPairCount = (propertyCount, otherCount) => {
@@ -1428,6 +1423,28 @@ const estimatePropertyPairCount = (propertyCount, otherCount) => {
 const addPropertyPairs = async p => {
   const subjectPopulation = p.distinctSubjectsCount ?? p.tripleCount
   const objectPopulation = getPropertyObjectPopulation(p)
+
+  const extrapolate = (formula, pair, otherId, data) => {
+    const { tripleCount: observed, tripleCountBase: base } = pair
+    data.triple_count_raw = observed
+    data.triple_count_base = base
+    const extracted = formula === 11 ? subjectPopulation : objectPopulation
+    const population = extracted ?? (formula === 11 ? p.cnt : p.object_cnt)
+    if (population == null) {
+      logError(`Missing arguments in formula ${formula}: "${observed}" "${base}" "${population}"`)
+      logError(`Context: ${JSON.stringify(pair, null, 2)}`)
+      return observed
+    }
+    if (extracted == null) {
+      data.estimated_from_property_count = true
+      data.population_used = population
+    }
+    const other = getPropertyById(otherId)
+    const target = formula === 9 ? other?.objectTripleCount ?? other?.cnt : other?.cnt
+    const estimate = Math.floor(observed * population / base)
+    const reducedCap = extracted == null && p.cntFromSchemaMax
+    return Math.max(observed, capPropertyPairCount(estimate, target, reducedCap))
+  }
 
   // Followers[],
   //  ...
@@ -1452,17 +1469,8 @@ const addPropertyPairs = async p => {
         let cnt_base = pair.tripleCountBase
         let ppData
         if (cnt && cnt_base) {
-          if (!ppData) ppData = {}
-          ppData.triple_count_raw = cnt
-          ppData.triple_count_base = cnt_base
-          // formula
-          if (cnt !== undefined && cnt_base !== undefined && objectPopulation != null) {
-            cnt = Math.max(cnt, Math.floor(cnt / cnt_base * objectPopulation))
-          } else {
-            // log
-            logError(`Missing arguments in formula 7: "${cnt}" "${cnt_base}" "${objectPopulation}"`)
-            logError(`Context: ${JSON.stringify(pair, null, 2)}`)
-          }
+          ppData = {}
+          cnt = extrapolate(7, pair, other_prop_id, ppData)
         } else if (cnt_base && !cnt) {
           // formula
           if (objectPopulation != null && cnt_base !== undefined) {
@@ -1513,17 +1521,8 @@ const addPropertyPairs = async p => {
         let cnt_base = pair.tripleCountBase
         let ppData
         if (cnt && cnt_base) {
-          if (!ppData) ppData = {}
-          ppData.triple_count_raw = cnt
-          ppData.triple_count_base = cnt_base
-          // formula
-          if (cnt !== undefined && cnt_base !== undefined && objectPopulation != null) {
-            cnt = Math.max(cnt, Math.floor(cnt / cnt_base * objectPopulation))
-          } else {
-            // log
-            logError(`Missing arguments in formula 9: "${cnt}" "${cnt_base}" "${objectPopulation}"`)
-            logError(`Context: ${JSON.stringify(pair, null, 2)}`)
-          }
+          ppData = {}
+          cnt = extrapolate(9, pair, other_prop_id, ppData)
         } else if (cnt_base && !cnt) {
           // formula
           if (objectPopulation != null && cnt_base !== undefined) {
@@ -1576,17 +1575,8 @@ const addPropertyPairs = async p => {
         let cnt_base = pair.tripleCountBase
         let ppData
         if (cnt && cnt_base) {
-          if (!ppData) ppData = {}
-          ppData.triple_count_raw = cnt
-          ppData.triple_count_base = cnt_base
-          // formula
-          if (cnt !== undefined && cnt_base !== undefined && subjectPopulation != null) {
-            cnt = Math.max(cnt, Math.floor(cnt / cnt_base * subjectPopulation))
-          } else {
-            // log
-            logError(`Missing arguments in formula 11: "${cnt}" "${cnt_base}" "${subjectPopulation}"`)
-            logError(`Context: ${JSON.stringify(pair, null, 2)}`)
-          }
+          ppData = {}
+          cnt = extrapolate(11, pair, other_prop_id, ppData)
         } else if (cnt_base && !cnt) {
           // formula
           if (subjectPopulation != null && cnt_base !== undefined) {
@@ -2144,13 +2134,17 @@ const importFromJSON = async (data, schemaName = process.env.DB_SCHEMA) => {
 
   // properties
   if (data.Properties) {
-    // calculate max of tripleCount
+    // Raw pair counts are lower bounds for the second property's triple count.
     let maxTripleCount = 0
+    const followerCounts = new Map()
+    const commonCounts = new Map()
     for (const p of data.Properties) {
       if (p.tripleCount) maxTripleCount = Math.max(maxTripleCount, p.tripleCount)
+      collectPairCounts(followerCounts, p.Followers)
+      collectPairCounts(commonCounts, p.IncomingProperties)
+      collectPairCounts(commonCounts, p.OutgoingProperties)
     }
-    const maxTripleCountRounded = roundUpToSingleDigitPower(maxTripleCount)
-    // end calculate max of tripleCount
+    const maxTripleCountRounded = roundUpToSignificantDigits(maxTripleCount)
 
     // insert placeholders for reverse pp_rels
     // incoming (common object)
@@ -2185,7 +2179,16 @@ const importFromJSON = async (data, schemaName = process.env.DB_SCHEMA) => {
 
     let propsBar = new ProgressBar(`props pass 1 [:bar] ( :current props of :total, :percent)`, { total: data.Properties.length, width: 100, incomplete: '.' });
     for (const p of data.Properties) {
-      await addProperty(p, { maxTripleCountRounded });
+      const counts = [p.tripleCount, p.distinctSubjectsCount, p.distinctObjectsCount,
+        followerCounts.get(p.fullName)].filter(Number.isFinite)
+      if (p.objectTripleCount != null || p.dataTripleCount != null)
+        counts.push((p.objectTripleCount ?? 0) + (p.dataTripleCount ?? 0))
+      let cnt = counts.length ? Math.max(...counts) : p.tripleCount
+      const commonCount = commonCounts.get(p.fullName)
+      p.cntFromSchemaMax = !p.tripleCount && maxTripleCountRounded > Math.max(cnt ?? 0, commonCount ?? 0)
+      if (p.cntFromSchemaMax) cnt = maxTripleCountRounded
+      else if (commonCount > (cnt ?? 0)) cnt = roundUpToSignificantDigits(commonCount, 2)
+      await addProperty(p, cnt);
       await addPropertyLabels(p);
       propsBar.tick();
     }
