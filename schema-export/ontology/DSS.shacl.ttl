@@ -75,13 +75,14 @@ shape:ServiceShape a sh:NodeShape ;
     sh:property [ sh:path void:classes ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
     sh:property [ sh:path void:properties ; sh:datatype xsd:integer ; sh:maxCount 1 ] .
 
-# sourceURL can be supplied independently of the schema export.
+# referenceURL and collection_note can be supplied independently of the schema export.
 shape:ServiceCollectionShape a sh:NodeShape ;
     sh:targetClass dss:ServiceCollection ;
     sh:nodeKind sh:IRI ;
     sh:property [ sh:path dss:title ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
     sh:property [ sh:path dss:description ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
-    sh:property [ sh:path dss:sourceURL ; sh:nodeKind sh:IRI ] .
+    sh:property [ sh:path dss:collection_note ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:referenceURL ; sh:nodeKind sh:IRI ] .
 
 # Extraction parameters are optional. A list of IRIs is represented by
 # repeated values of the same predicate, not by an RDF collection.
