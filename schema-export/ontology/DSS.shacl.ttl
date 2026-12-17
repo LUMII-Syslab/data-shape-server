@@ -1,0 +1,616 @@
+# DSS single-schema RDF export | SHACL Core
+#
+# Validate a schema knowledge graph consisting of one or more schema descriptions,
+# without entailment.
+# This describes the DSS metadata, not the resources in the source endpoint.
+# Each class declared in the ontology has a node shape targeting it.
+# An individual belonging to several classes must satisfy the constraints
+# of all corresponding node shapes.
+# sh:node applies shared superclass constraints to the same focus node,
+# including cases where superclass membership is not explicitly materialized
+# (in particular, for the abstract class dss:SchemaElement).
+# Optional fields omit sh:minCount. Unbounded fields omit sh:maxCount.
+# sh:hasValue checks for required values.
+# sh:equals checks that two property paths yield the same set of values.
+# Shapes are open so other sources can add metadata.
+
+@prefix shape:   <https://data.semtech.lv/dss/shapes/> .
+@prefix dss:     <https://data.semtech.lv/dss/> .
+@prefix obis:    <https://data.semtech.lv/obis/> .
+@prefix void:    <http://rdfs.org/ns/void#> .
+@prefix sd:      <http://www.w3.org/ns/sparql-service-description#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+
+# One service, its schema, and its extraction
+
+# The same SchemaKG IRI occurs in every export. Its subset count here
+# is deliberately local to one file. This target also rejects empty graphs.
+shape:SchemaKGShape a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:targetNode dss:SchemaKG ;
+    sh:class void:Dataset ;
+    sh:property [ sh:path void:subset ; sh:nodeKind sh:IRI ; sh:class dss:SchemaDataset ; sh:minCount 1 ] .
+
+shape:SchemaDatasetShape a sh:NodeShape ;
+    sh:targetClass dss:SchemaDataset ;
+    sh:nodeKind sh:IRI ;
+    sh:class void:Dataset ;
+    sh:property [ sh:path dcterms:source ; sh:nodeKind sh:IRI ; sh:class dss:Service ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:vocabulary ; sh:nodeKind sh:IRI ; sh:hasValue dss: ] ;
+    sh:property [ sh:path void:vocabulary ; sh:nodeKind sh:IRI ; sh:hasValue void: ] ;
+    sh:property [ sh:path [ sh:inversePath void:subset ] ; sh:hasValue dss:SchemaKG ] ;
+    sh:property [ sh:path [ sh:inversePath dss:hasSchemaDataset ] ; sh:equals dcterms:source ] .
+
+# The service is also the served dataset. Its subsets are partitions
+# and eligible forward linksets, not the separate schema dataset.
+shape:ServiceShape a sh:NodeShape ;
+    sh:targetClass dss:Service ;
+    sh:nodeKind sh:IRI ;
+    sh:class sd:Service ;
+    sh:class void:Dataset ;
+    sh:property [ sh:path sd:endpoint ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:namedGraphIRI ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [
+        sh:path dss:hasSchemaDataset ;
+        sh:nodeKind sh:IRI ;
+        sh:class dss:SchemaDataset ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [ sh:path dss:extraction_info ; sh:nodeKind sh:IRI ; sh:class dss:Extraction ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:inCollection ; sh:nodeKind sh:IRI ; sh:class dss:ServiceCollection ] ;
+    sh:property [ sh:path dss:shortDescription ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:extDescription ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:classPartition ; sh:nodeKind sh:IRI ; sh:class dss:ClassifierResource ] ;
+    sh:property [ sh:path void:propertyPartition ; sh:nodeKind sh:IRI ; sh:class dss:Property ] ;
+    sh:property [
+        sh:path void:subset ;
+        sh:nodeKind sh:IRI ;
+        sh:class void:Dataset ;
+        sh:or ( [ sh:class dss:ClassifierResource ] [ sh:class dss:Property ] [ sh:class void:Linkset ] )
+    ] ;
+    sh:property [ sh:path void:classes ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:properties ; sh:datatype xsd:integer ; sh:maxCount 1 ] .
+
+# sourceURL can be supplied independently of the schema export.
+shape:ServiceCollectionShape a sh:NodeShape ;
+    sh:targetClass dss:ServiceCollection ;
+    sh:nodeKind sh:IRI ;
+    sh:property [ sh:path dss:title ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:description ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:sourceURL ; sh:nodeKind sh:IRI ] .
+
+# Extraction parameters are optional. A list of IRIs is represented by
+# repeated values of the same predicate, not by an RDF collection.
+shape:ExtractionShape a sh:NodeShape ;
+    sh:targetClass dss:Extraction ;
+    sh:nodeKind sh:IRI ;
+    sh:property [ sh:path obis:calculateDataTypes ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:addIntersectionClasses ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:calculateCardinalities ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:exactCountCalculations ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:calculateSourceAndTargetPairs ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:calculateClosedClassSets ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:calculateDistinctTriples ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:minimalAnalyzedClassSize ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:calculateDomainsAndRanges ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:calculateImportanceIndexes ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:calculateSubClassRelations ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:computeBlankNodeStatistics ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:calculateInstanceNamespaces ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:includeDistinctSubjectsAndObjects ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:sampleLimitForDataTypeCalculation ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:calculatePropertyPropertyRelations ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:propertyPropertyLinkCheckBackupMode ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:sampleLimitForInstanceNamespacesCalculation ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:calculateMultipleInheritanceSuperclasses ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:principalClassificationProperty ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path obis:simpleClassificationProperty ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path obis:classificationPropertyWithConnectionsOnly ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path obis:excludedNamespace ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path obis:includedProperty ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path obis:includedClass ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path obis:extractionStartDateTime ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] ;
+    sh:property [ sh:path obis:extractionEndDateTime ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] ;
+    sh:property [ sh:path [ sh:inversePath dss:extraction_info ] ; sh:class dss:Service ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+# Schema elements and classifiers
+
+# The exporter omits the abstract SchemaElement type. Apply this constraint
+# through the concrete families too, even without an RDFS reasoner.
+shape:SchemaElementShape a sh:NodeShape ;
+    sh:targetClass dss:SchemaElement ;
+    sh:nodeKind sh:IRI ;
+    sh:property [ sh:path dss:inService ; sh:nodeKind sh:IRI ; sh:class dss:Service ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+shape:NamespaceShape a sh:NodeShape ;
+    sh:targetClass dss:Namespace ;
+    sh:nodeKind sh:IRI ;
+    sh:node shape:SchemaElementShape ;
+    sh:property [ sh:path dss:uri ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:prefix ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:isDefaultNamespace ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
+
+shape:EntityReferenceShape a sh:NodeShape ;
+    sh:targetClass dss:EntityReference ;
+    sh:nodeKind sh:IRI ;
+    sh:node shape:SchemaElementShape ;
+    sh:property [ sh:path dss:uri ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:namespace ; sh:nodeKind sh:IRI ; sh:class dss:Namespace ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:localName ; sh:datatype xsd:string ; sh:maxCount 1 ] .
+
+shape:DatatypeShape a sh:NodeShape ;
+    sh:targetClass dss:Datatype ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:EntityReference ;
+    sh:node shape:EntityReferenceShape .
+
+shape:AnnotationTypeShape a sh:NodeShape ;
+    sh:targetClass dss:AnnotationType ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:EntityReference ;
+    sh:node shape:EntityReferenceShape .
+
+# Quality grades use the integer values of the OWL enumerations:
+# 0 to 7 for discovery status and 0 to 5 for count quality.
+shape:ClassifierShape a sh:NodeShape ;
+    sh:targetClass dss:Classifier ;
+    sh:nodeKind sh:IRI ;
+    sh:node shape:SchemaElementShape ;
+    sh:xone ( [ sh:class dss:ClassifierResource ] [ sh:class dss:ClassifierLiteral ] ) ;
+    sh:property [
+        sh:path dss:classificationProperty ;
+        sh:nodeKind sh:IRI ;
+        sh:class dss:ClassificationProperty ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [ sh:path dss:principalSuperClass ; sh:nodeKind sh:IRI ; sh:class dss:Classifier ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:classTag ; sh:nodeKind sh:IRI ; sh:class dss:ClassTag ] ;
+    sh:property [ sh:path dss:displayName ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:nameAdornment ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:instanceCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:distinctInstances ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:blankNodeInstances ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:incomingTriples ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:isValueOnly ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:isShadowed ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:propertiesInSchema ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [
+        sh:path dss:hasIncomingPropertiesOK ;
+        sh:datatype xsd:integer ;
+        sh:maxCount 1 ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 7
+    ] ;
+    sh:property [
+        sh:path dss:hasOutgoingPropertiesOK ;
+        sh:datatype xsd:integer ;
+        sh:maxCount 1 ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 7
+    ] .
+
+# Only resource classifiers based on rdf:type are class partitions.
+# The role shapes below require the actual class IRI on those partitions.
+shape:ClassifierResourceShape a sh:NodeShape ;
+    sh:targetClass dss:ClassifierResource ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:Classifier ;
+    sh:class dss:EntityReference ;
+    sh:node shape:EntityReferenceShape ;
+    sh:property [ sh:path void:class ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:propertyPartition ; sh:nodeKind sh:IRI ; sh:class dss:ClassToProperty ] ;
+    sh:property [ sh:path void:subset ; sh:nodeKind sh:IRI ; sh:class dss:ClassToProperty ; sh:equals void:propertyPartition ] ;
+    sh:property [ sh:path void:distinctSubjects ; sh:datatype xsd:integer ; sh:maxCount 1 ] .
+
+shape:ClassifierLiteralShape a sh:NodeShape ;
+    sh:targetClass dss:ClassifierLiteral ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:Classifier ;
+    sh:property [ sh:path dss:datatype ; sh:nodeKind sh:IRI ; sh:class dss:Datatype ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:valueText ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:valueLanguage ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:namespace ; sh:nodeKind sh:IRI ; sh:class dss:Namespace ; sh:maxCount 1 ] .
+
+# Properties and path expressions
+
+shape:PropertyExpressionShape a sh:NodeShape ;
+    sh:targetClass dss:PropertyExpression ;
+    sh:nodeKind sh:IRI ;
+    sh:node shape:SchemaElementShape ;
+    sh:xone ( [ sh:class dss:Property ] [ sh:class dss:PathExpression ] ) ;
+    sh:property [ sh:path dss:propertyTag ; sh:nodeKind sh:IRI ; sh:class dss:PropertyTag ] ;
+    sh:property [ sh:path dss:displayName ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:domainClass ; sh:nodeKind sh:IRI ; sh:class dss:Classifier ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:rangeClass ; sh:nodeKind sh:IRI ; sh:class dss:Classifier ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:tripleCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:objectTripleCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:dataTripleCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:distinctTriples ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:distinctSubjects ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:distinctObjects ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:blankNodeSubjects ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:blankNodeObjects ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:countQuality ; sh:datatype xsd:integer ; sh:maxCount 1 ; sh:minInclusive 0 ; sh:maxInclusive 5 ] ;
+    sh:property [ sh:path dss:objectTripleCountIsAssumed ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:maxCardinality ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:invMaxCardinality ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:maxCardinalityIsIndirect ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:invMaxCardinalityIsIndirect ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:domainIsIndirect ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:rangeIsIndirect ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:sourceCoverComplete ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:targetCoverComplete ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:sourceCoverIsIndirect ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:targetCoverIsIndirect ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [
+        sh:path dss:hasSourceClassesOK ;
+        sh:datatype xsd:integer ;
+        sh:maxCount 1 ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 7
+    ] ;
+    sh:property [
+        sh:path dss:hasTargetClassesOK ;
+        sh:datatype xsd:integer ;
+        sh:maxCount 1 ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 7
+    ] ;
+    sh:property [ sh:path dss:hasFollowersOK ; sh:datatype xsd:integer ; sh:maxCount 1 ; sh:minInclusive 0 ; sh:maxInclusive 7 ] ;
+    sh:property [
+        sh:path dss:hasPredecessorsOK ;
+        sh:datatype xsd:integer ;
+        sh:maxCount 1 ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 7
+    ] ;
+    sh:property [
+        sh:path dss:hasCommonSubjectsOK ;
+        sh:datatype xsd:integer ;
+        sh:maxCount 1 ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 7
+    ] ;
+    sh:property [
+        sh:path dss:hasCommonObjectsOK ;
+        sh:datatype xsd:integer ;
+        sh:maxCount 1 ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 7
+    ] .
+
+shape:PropertyShape a sh:NodeShape ;
+    sh:targetClass dss:Property ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:PropertyExpression ;
+    sh:class dss:EntityReference ;
+    sh:class void:Dataset ;
+    sh:node shape:EntityReferenceShape ;
+    sh:property [ sh:path void:property ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ; sh:equals dss:uri ] ;
+    sh:property [ sh:path void:triples ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:distinctSubjects ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:distinctObjects ; sh:datatype xsd:integer ; sh:maxCount 1 ] .
+
+shape:PathExpressionShape a sh:NodeShape ;
+    sh:targetClass dss:PathExpression ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:PropertyExpression ;
+    sh:property [ sh:path dss:textForm ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+# ClassificationProperty is an additional role, not a third alternative
+# to Property and PathExpression.
+shape:ClassificationPropertyShape a sh:NodeShape ;
+    sh:targetClass dss:ClassificationProperty ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:PropertyExpression ;
+    sh:property [ sh:path dss:valueAdornment ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:isDefaultClassification ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:isPrincipalClassification ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:noLinksForClasses ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
+
+# Class and property pairs
+
+# Both distinct counts can occur on either direction in the data mapping.
+# The other end is the local range for outgoing pairs and domain for incoming pairs.
+shape:ClassPropertyRelationShape a sh:NodeShape ;
+    sh:targetClass dss:ClassPropertyRelation ;
+    sh:nodeKind sh:IRI ;
+    sh:node shape:SchemaElementShape ;
+    sh:xone ( [ sh:class dss:ClassToProperty ] [ sh:class dss:PropertyToClass ] ) ;
+    sh:property [ sh:path dss:class ; sh:nodeKind sh:IRI ; sh:class dss:Classifier ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:property ; sh:nodeKind sh:IRI ; sh:class dss:PropertyExpression ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:principalOtherEnd ; sh:nodeKind sh:IRI ; sh:class dss:Classifier ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:tripleCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:distinctSubjects ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:distinctObjects ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:importanceMark ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:minCardinalityInContext ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:maxCardinalityInContext ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:countQuality ; sh:datatype xsd:integer ; sh:maxCount 1 ; sh:minInclusive 0 ; sh:maxInclusive 5 ] ;
+    sh:property [ sh:path dss:countSampleSize ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:observedCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:countIsInserted ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:countIsSampledByProperty ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
+
+shape:ClassToPropertyShape a sh:NodeShape ;
+    sh:targetClass dss:ClassToProperty ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:ClassPropertyRelation ;
+    sh:property [
+        sh:path dss:localRangeClass ;
+        sh:nodeKind sh:IRI ;
+        sh:class dss:Classifier ;
+        sh:maxCount 1 ;
+        sh:equals dss:principalOtherEnd
+    ] ;
+    sh:property [ sh:path dss:localRangeIsIndirect ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:localTargetCoverComplete ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:objectTripleCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:dataTripleCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:objectTripleCountIsAssumed ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:property ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:triples ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:distinctSubjects ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:distinctObjects ; sh:datatype xsd:integer ; sh:maxCount 1 ] .
+
+shape:PropertyToClassShape a sh:NodeShape ;
+    sh:targetClass dss:PropertyToClass ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:ClassPropertyRelation ;
+    sh:property [
+        sh:path dss:localDomainClass ;
+        sh:nodeKind sh:IRI ;
+        sh:class dss:Classifier ;
+        sh:maxCount 1 ;
+        sh:equals dss:principalOtherEnd
+    ] ;
+    sh:property [ sh:path dss:localDomainIsIndirect ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:localSourceCoverComplete ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
+
+# Relations between classes, properties and datatypes
+
+shape:ClassClassRelationShape a sh:NodeShape ;
+    sh:targetClass dss:ClassClassRelation ;
+    sh:nodeKind sh:IRI ;
+    sh:node shape:SchemaElementShape ;
+    sh:xone ( [ sh:class dss:SubClass ] [ sh:class dss:EquivalentClass ] [ sh:class dss:ClassIntersection ] ) ;
+    sh:property [ sh:path dss:contextClass ; sh:nodeKind sh:IRI ; sh:class dss:Classifier ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:otherClass ; sh:nodeKind sh:IRI ; sh:class dss:Classifier ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+shape:SubClassShape a sh:NodeShape ;
+    sh:targetClass dss:SubClass ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:ClassClassRelation .
+
+shape:EquivalentClassShape a sh:NodeShape ;
+    sh:targetClass dss:EquivalentClass ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:ClassClassRelation .
+
+shape:ClassIntersectionShape a sh:NodeShape ;
+    sh:targetClass dss:ClassIntersection ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:ClassClassRelation ;
+    sh:property [ sh:path dss:instanceCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] .
+
+shape:PropertyPropertyRelationShape a sh:NodeShape ;
+    sh:targetClass dss:PropertyPropertyRelation ;
+    sh:nodeKind sh:IRI ;
+    sh:node shape:SchemaElementShape ;
+    sh:xone ( [ sh:class dss:Following ] [ sh:class dss:CommonSubject ] [ sh:class dss:CommonObject ] ) ;
+    sh:property [
+        sh:path dss:contextProperty ;
+        sh:nodeKind sh:IRI ;
+        sh:class dss:PropertyExpression ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path dss:otherProperty ;
+        sh:nodeKind sh:IRI ;
+        sh:class dss:PropertyExpression ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [ sh:path dss:tripleCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:countQuality ; sh:datatype xsd:integer ; sh:maxCount 1 ; sh:minInclusive 0 ; sh:maxInclusive 5 ] ;
+    sh:property [ sh:path dss:countSampleSize ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:observedCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:countFallbackReferencePopulation ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:countIsInserted ; sh:datatype xsd:boolean ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:countBasedOnReverse ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
+
+shape:FollowingShape a sh:NodeShape ;
+    sh:targetClass dss:Following ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:PropertyPropertyRelation .
+
+shape:CommonSubjectShape a sh:NodeShape ;
+    sh:targetClass dss:CommonSubject ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:PropertyPropertyRelation .
+
+shape:CommonObjectShape a sh:NodeShape ;
+    sh:targetClass dss:CommonObject ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:PropertyPropertyRelation .
+
+shape:PropertyDatatypeRelShape a sh:NodeShape ;
+    sh:targetClass dss:PropertyDatatypeRel ;
+    sh:nodeKind sh:IRI ;
+    sh:node shape:SchemaElementShape ;
+    sh:property [ sh:path dss:property ; sh:nodeKind sh:IRI ; sh:class dss:PropertyExpression ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:datatype ; sh:nodeKind sh:IRI ; sh:class dss:Datatype ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:tripleCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:countQuality ; sh:datatype xsd:integer ; sh:maxCount 1 ; sh:minInclusive 0 ; sh:maxInclusive 5 ] ;
+    sh:property [ sh:path dss:countSampleSize ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:observedCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] .
+
+shape:ClassPropertyDatatypeRelShape a sh:NodeShape ;
+    sh:targetClass dss:ClassPropertyDatatypeRel ;
+    sh:nodeKind sh:IRI ;
+    sh:node shape:SchemaElementShape ;
+    sh:property [
+        sh:path dss:basePair ;
+        sh:nodeKind sh:IRI ;
+        sh:class dss:ClassPropertyRelation ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [ sh:path dss:datatype ; sh:nodeKind sh:IRI ; sh:class dss:Datatype ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:tripleCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:countQuality ; sh:datatype xsd:integer ; sh:maxCount 1 ; sh:minInclusive 0 ; sh:maxInclusive 5 ] ;
+    sh:property [ sh:path dss:countSampleSize ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:observedCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] .
+
+# The mapping also copies the base class and property from the referenced pair.
+shape:ClassPropertyClassRelShape a sh:NodeShape ;
+    sh:targetClass dss:ClassPropertyClassRel ;
+    sh:nodeKind sh:IRI ;
+    sh:node shape:SchemaElementShape ;
+    sh:xone ( [ sh:class dss:CPC_Forward ] [ sh:class dss:CPC_Backwards ] ) ;
+    sh:property [
+        sh:path dss:basePair ;
+        sh:nodeKind sh:IRI ;
+        sh:class dss:ClassPropertyRelation ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [ sh:path dss:linkedClass ; sh:nodeKind sh:IRI ; sh:class dss:Classifier ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:baseClass ; sh:nodeKind sh:IRI ; sh:class dss:Classifier ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:property ; sh:nodeKind sh:IRI ; sh:class dss:PropertyExpression ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ( dss:basePair dss:class ) ; sh:equals dss:baseClass ] ;
+    sh:property [ sh:path ( dss:basePair dss:property ) ; sh:equals dss:property ] ;
+    sh:property [ sh:path dss:tripleCount ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:importanceMark ; sh:datatype xsd:integer ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:countQuality ; sh:datatype xsd:integer ; sh:maxCount 1 ; sh:minInclusive 0 ; sh:maxInclusive 5 ] ;
+    sh:property [ sh:path dss:isAssumed ; sh:datatype xsd:boolean ; sh:maxCount 1 ] .
+
+shape:CPC_ForwardShape a sh:NodeShape ;
+    sh:targetClass dss:CPC_Forward ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:ClassPropertyClassRel ;
+    sh:property [ sh:path dss:basePair ; sh:nodeKind sh:IRI ; sh:class dss:ClassToProperty ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:subjectsTarget ; sh:nodeKind sh:IRI ; sh:class dss:ClassifierResource ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:objectsTarget ; sh:nodeKind sh:IRI ; sh:class dss:ClassifierResource ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:linkPredicate ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] ;
+    sh:property [ sh:path void:triples ; sh:datatype xsd:integer ; sh:maxCount 1 ] .
+
+shape:CPC_BackwardsShape a sh:NodeShape ;
+    sh:targetClass dss:CPC_Backwards ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:ClassPropertyClassRel ;
+    sh:property [ sh:path dss:basePair ; sh:nodeKind sh:IRI ; sh:class dss:PropertyToClass ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+# Annotation tags
+
+# Tag rows are currently disabled (NN). Only validate tags when supplied.
+shape:TagShape a sh:NodeShape ;
+    sh:targetClass dss:Tag ;
+    sh:nodeKind sh:IRI ;
+    sh:node shape:SchemaElementShape ;
+    sh:xone ( [ sh:class dss:ClassTag ] [ sh:class dss:PropertyTag ] ) ;
+    sh:property [
+        sh:path dss:annotationType ;
+        sh:nodeKind sh:IRI ;
+        sh:class dss:AnnotationType ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [ sh:path dss:anotText ; sh:nodeKind sh:Literal ; sh:maxCount 1 ] ;
+    sh:property [ sh:path dss:anotLanguage ; sh:datatype xsd:string ; sh:maxCount 1 ] .
+
+shape:ClassTagShape a sh:NodeShape ;
+    sh:targetClass dss:ClassTag ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:Tag ;
+    sh:property [ sh:path dss:tagClass ; sh:nodeKind sh:IRI ; sh:class dss:Classifier ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+shape:PropertyTagShape a sh:NodeShape ;
+    sh:targetClass dss:PropertyTag ;
+    sh:nodeKind sh:IRI ;
+    sh:class dss:Tag ;
+    sh:property [
+        sh:path dss:tagProperty ;
+        sh:nodeKind sh:IRI ;
+        sh:class dss:PropertyExpression ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+# SPARQL service description and VoID roles in this export
+
+shape:SparqlServiceShape a sh:NodeShape ;
+    sh:targetClass sd:Service ;
+    sh:nodeKind sh:IRI ;
+    sh:property [ sh:path sd:endpoint ; sh:nodeKind sh:IRI ; sh:maxCount 1 ] .
+
+shape:VoidDatasetShape a sh:NodeShape ;
+    sh:targetClass void:Dataset ;
+    sh:nodeKind sh:IRI ;
+    sh:property [ sh:path void:subset ; sh:nodeKind sh:IRI ; sh:class void:Dataset ] ;
+    sh:property [ sh:path void:classPartition ; sh:nodeKind sh:IRI ; sh:class void:Dataset ] ;
+    sh:property [ sh:path void:propertyPartition ; sh:nodeKind sh:IRI ; sh:class void:Dataset ] ;
+    sh:property [ sh:path void:vocabulary ; sh:nodeKind sh:IRI ] .
+
+# Actual vocabulary IRIs are not DSS descriptors and do not need local
+# rdfs:Class or rdf:Property assertions. Partitions are explicit subsets.
+shape:ClassPartitionShape a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:targetObjectsOf void:classPartition ;
+    sh:class dss:ClassifierResource ;
+    sh:class void:Dataset ;
+    sh:property [ sh:path void:class ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ; sh:equals dss:uri ] ;
+    sh:property [ sh:path ( dss:classificationProperty dss:uri ) ; sh:hasValue rdf:type ] ;
+    sh:property [ sh:path [ sh:inversePath void:subset ] ; sh:equals dss:inService ] .
+
+shape:PropertyPartitionShape a sh:NodeShape ;
+    sh:nodeKind sh:IRI ;
+    sh:targetObjectsOf void:propertyPartition ;
+    sh:class void:Dataset ;
+    sh:property [ sh:path void:property ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:or (
+        [ sh:class dss:Property ;
+          sh:property [ sh:path [ sh:inversePath void:subset ] ; sh:equals dss:inService ] ]
+        [ sh:class dss:ClassToProperty ;
+          sh:property [ sh:path [ sh:inversePath void:subset ] ; sh:equals dss:class ] ;
+          sh:property [ sh:path ( dss:property dss:uri ) ; sh:equals void:property ] ]
+    ) .
+
+# Only eligible forward relations are linksets. Their two targets
+# are distinct class partitions, not the original class IRIs.
+shape:VoidLinksetShape a sh:NodeShape ;
+    sh:targetClass void:Linkset ;
+    sh:nodeKind sh:IRI ;
+    sh:targetSubjectsOf void:subjectsTarget, void:objectsTarget, void:linkPredicate ;
+    sh:class void:Linkset ;
+    sh:class void:Dataset ;
+    sh:class dss:CPC_Forward ;
+    sh:property [
+        sh:path void:subjectsTarget ;
+        sh:nodeKind sh:IRI ;
+        sh:class dss:ClassifierResource ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class void:Dataset ;
+        sh:disjoint void:objectsTarget ;
+        sh:equals dss:baseClass
+    ] ;
+    sh:property [
+        sh:path void:objectsTarget ;
+        sh:nodeKind sh:IRI ;
+        sh:class dss:ClassifierResource ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:class void:Dataset ;
+        sh:equals dss:linkedClass
+    ] ;
+    sh:property [ sh:path void:linkPredicate ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ( dss:property dss:uri ) ; sh:equals void:linkPredicate ] ;
+    sh:property [ sh:path [ sh:inversePath void:subset ] ; sh:equals dss:inService ] ;
+    sh:property [ sh:path void:triples ; sh:datatype xsd:integer ; sh:maxCount 1 ] .
