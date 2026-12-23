@@ -1,0 +1,50 @@
+correlationId: "6803382070013552771"
+endpointUrl: "https://sparql.archives-ouvertes.fr/sparql"
+graphName: null
+calculateSubClassRelations: true
+calculateMultipleInheritanceSuperclasses: true
+requireClasses: false
+validateClassesList: true
+validatePropertiesList: true
+calculatePropertyPropertyRelations: true
+checkClassPropertyRelationsForNewProperties: true
+propertyPropertyLinkCheckBackupMode: "limitsPlusSimple"
+calculateSourceAndTargetPairs: true
+calculateDomainsAndRanges: true
+includeDistinctSubjectsAndObjects: "propertyLevel"
+computeBlankNodeStatistics: "full"
+calculateImportanceIndexes: "basic"
+calculateClosedClassSets: true
+calculateCardinalities: "propertyLevelOnly"
+estimateCardinalities: false
+estimateClosedSourceTarget: false
+estimateDomainRange: false
+fineTuneTripleCounts: "None"
+calculateDataTypes: "propertyLevelOnly"
+sampleLimitForDataTypeCalculation: 100000
+calculateInstanceNamespaces: "no"
+sampleLimitForInstanceNamespacesCalculation: 1000
+minimalAnalyzedClassSize: 1
+principalClassificationProperties:
+- "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+classificationPropertiesWithConnectionsOnly: []
+simpleClassificationProperties: []
+addIntersectionClasses: "yes"
+exactCountCalculations: "no"
+calculateDistinctTriples: true
+includedLabels:
+- labelPropertyFullOrPrefix: "rdfs:label"
+  languages: []
+- labelPropertyFullOrPrefix: "skos:prefLabel"
+  languages: []
+includedClasses: []
+includedProperties: []
+excludedNamespaces: []
+predefinedNamespaces: null
+largeQueryTimeout: 600
+smallQueryTimeout: 60
+delayOnFailure: 0
+waitingTimeForEndpoint: 0
+enableLogging: true
+logNoClassesForProperty: "no"
+crossCheckTargetClassesOnNonLiteralPropertyObjectCheckFailure: true
