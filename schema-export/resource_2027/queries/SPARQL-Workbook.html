@@ -33,11 +33,20 @@ svg{display:block;width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentC
 .search{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--stroke);border-radius:8px;color:var(--quiet);background:#fafbfd;margin:22px 18px 20px}
 .search:focus-within{border-color:var(--violet);box-shadow:0 0 0 3px var(--tint)}.search input{padding:0;min-width:0;border:none;outline:none;width:100%;background:transparent;font-size:.9rem}
 .search svg{width:16px;height:16px}kbd{font:500 .78rem var(--mono);border:1px solid var(--stroke);background:white;border-radius:4px;padding:2px 6px;color:var(--quiet)}
-.nav-head{padding:0 20px 10px 22px;font-size:.77rem;letter-spacing:.115em;font-weight:650;color:var(--quiet);text-transform:uppercase}.nav-head .icon{width:27px;min-height:27px}
-#outline{flex:1;overflow:auto;scrollbar-width:thin;padding:0 12px 10px}.nav-group{margin-bottom:13px}.nav-item{width:100%;border-radius:7px;line-height:1.38;color:#52637a;padding:8px 9px;min-height:35px;font-size:.875rem;overflow-wrap:anywhere}
-.nav-top{font-weight:630;color:var(--ink);font-size:.91rem;padding:9px 10px}.nav-top svg{color:#697993;width:17px}
-.nav-top.active,.nav-item.active{color:#493fbd;background:var(--tint)}.nav-top.active svg,.nav-item.active .no{color:var(--violet)}.nav-q{align-items:flex-start;gap:9px;padding-left:13px;margin:2px 0}.nav-q>span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.no{font:500 .8rem/1.55 var(--mono);color:#727e96;min-width:19px}.nav-q.active{font-weight:550}
+.nav-head{padding:0 14px 8px 22px;font-size:.77rem;letter-spacing:.115em;font-weight:650;color:var(--quiet);text-transform:uppercase;gap:4px}
+#fold{min-height:28px;padding:4px 7px;gap:4px;font-size:.79rem;color:var(--sub)}
+#fold:hover,.nav-branch:hover{color:var(--violet)}
+#outline{flex:1;overflow:auto;scrollbar-width:thin;padding:0 12px 10px}.nav-group{margin-bottom:4px}.nav-item{width:100%;border-radius:7px;line-height:1.38;color:#52637a;padding:8px 9px;min-height:35px;font-size:.875rem;overflow-wrap:anywhere}
+.nav-row{display:flex;align-items:flex-start;border-radius:7px}
+.nav-branch{width:30px;min-height:36px;color:var(--sub)}.nav-branch svg{width:16px;transition:transform .15s}
+.nav-branch[aria-expanded=false] svg{transform:rotate(-90deg)}
+.nav-top{flex:1;font-weight:630;color:var(--ink);font-size:.91rem;padding:8px 6px}.nav-top:only-child{padding-left:36px}
+.nav-children{margin:2px 0 10px 15px;border-left:1px solid var(--stroke);padding-left:9px}
+.nav-item.active,.nav-branch[aria-expanded=false]+.nav-top.contains-active{color:#493fbd;background:var(--tint)}
+.nav-item.active .no{color:var(--violet)}
+.nav-q{flex-direction:column;align-items:stretch;gap:1px;margin:2px 0;padding:6px 10px}
+.nav-q>span{min-width:0}.no{font:500 .8rem/1.45 var(--mono);color:#65758d;white-space:pre-wrap}.nav-q.active{font-weight:550}
+a.nav-q:hover{text-decoration:none}a.nav-q:hover .no{text-decoration:underline}
 .nav-foot{border-top:1px solid var(--fine);padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
 #main{overflow:auto;scrollbar-gutter:stable;scroll-padding-top:20px;overscroll-behavior:contain}.page{max-width:1170px;margin:0 auto;width:100%;padding:31px clamp(22px,3.8vw,60px) 90px}
 .heading{display:flex;align-items:center;justify-content:space-between;gap:14px}.heading .grow{gap:9px}.summary{font-size:.875rem;color:var(--sub);margin-top:5px}
@@ -56,7 +65,9 @@ button.photo{cursor:zoom-in}button.photo:hover:not(:disabled){box-shadow:0 0 0 2
 .photo .legend{display:block;padding:5px 0 1px;font-size:.86rem;line-height:1.38;color:#596b83;font-weight:400;font-style:normal;overflow-wrap:anywhere}
 .photo .missing{display:block;padding:13px;border:1px dashed #c89950;border-radius:6px;background:#fff9ed;font-size:.88rem;color:#764f14}
 .card{background:var(--paper);border:1px solid var(--stroke);border-radius:11px;box-shadow:0 2px 3px #162b5204;margin:0 0 13px;scroll-margin-top:12px;min-width:0}
-.card.focused{border-color:#bbb5f2;box-shadow:0 0 0 2px #dbd8fc50}.qhead{padding:13px 15px 12px;gap:8px}.qhead .actions{gap:0}.qhead .toggler{gap:9px}.number{font:600 .85rem/1.45 var(--mono);border-radius:6px;flex-shrink:0;letter-spacing:0;color:#5044c6;background:#f1efff;padding:3px 7px}
+.card.focused{border-color:#bbb5f2;box-shadow:0 0 0 2px #dbd8fc50}.card.focused:focus-visible{outline:2px solid #8679f2;outline-offset:-1px}
+.qhead{padding:13px 15px 12px;gap:8px}.qhead .actions{gap:0}.qhead .toggler{width:100%;gap:9px}
+.number{font:600 .85rem/1.45 var(--mono);border-radius:6px;flex-shrink:0;letter-spacing:0;color:#5044c6;background:#f1efff;padding:3px 7px;max-width:clamp(42%,100% - 16rem,65%);overflow-wrap:anywhere;white-space:pre-wrap}
 .qbody>.desc{margin:-4px 55px 11px 44px}.bar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:6px 18px 13px 34px}.bar .tool .i-chev{width:14px;height:14px}.bar .tool{color:#495a71}.bar .tool[aria-expanded=true]{color:var(--violet)}.bar .tool[aria-expanded=false]:hover{background:#f1f3f9}
 .bar .run{min-width:82px;min-height:33px;padding:6px 15px;color:var(--violet);border:1px solid #d4d0fd;background:#f3f2ff;box-shadow:none}.bar .run:hover{background:var(--violet);border-color:var(--violet);color:#fff}.bar .run svg{width:14px;height:14px;fill:currentColor}.bar .run.running{background:#fff2f0;color:var(--rose);border-color:#ffd0c7}
 .bar .label{font-size:.8rem;color:var(--teal);margin-left:7px;font-variant-numeric:tabular-nums}.notice{font-size:.81rem;color:#935d00}.bar .label.old{color:#905e0d}.bar .label.err{color:var(--rose)}
@@ -171,6 +182,9 @@ dialog header,dialog footer,.form-body{padding:15px}.actions{gap:3px}.btn{gap:5p
 dialog.edit-details{width:1090px;overflow:hidden}.edit-details form{max-height:89dvh;display:flex;flex-direction:column}.edit-details .form-body{min-height:0;overflow:auto;gap:16px}
 .workbook-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
 .workbook-fields .small{margin-top:4px}
+.query-fields input[name=identifier],#identifierPreview{font-family:var(--mono)}
+#identifierPreview{color:var(--violet);overflow-wrap:anywhere}
+@media(min-width:801px){.workbook-fields.query-fields{grid-template-columns:minmax(0,5fr) minmax(0,3fr)}}
 @media(min-width:801px){.workbook-fields{grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:16px}.workbook-fields+.richwrap #rich{height:32vh;min-height:180px}}
 .richwrap{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:14px;align-items:start}
 .compose{border-radius:9px;border:1px solid #ccd5e2;min-width:0;overflow:hidden;background:white}
@@ -327,7 +341,7 @@ const renderShell=()=>`
 </header>
 <aside class="panel" id="panel" aria-label="Workbook contents">
   <label class="search">${icon('search')}<input type="search" aria-label="Search queries" autocomplete="off" placeholder="Search queries" id="search"><kbd>/</kbd></label>
-  <div class="flex nav-head">Contents<div class="spacer"></div><div id="fold"></div></div>
+  <div class="flex nav-head">Contents<div class="spacer"></div><button type="button" class="tool" id="fold" data-act="navfold" aria-controls="outline" hidden></button></div>
   <nav id="outline" aria-label="Sections and queries"></nav>
   <div class="nav-foot">${restricted?'<span class="small">Session changes only</span>':author.addSection()}${ib('help','Workbook help','help')}</div>
 </aside>
@@ -341,6 +355,33 @@ const imagePattern=/^data:image\/(?:jpeg|png|gif|webp|avif);base64,[A-Za-z0-9+/\
 const validURL=t=>{try{return endpointURL(t)}catch{return ''}};
 const safeHref=t=>/^https?:\/\//i.test(t)&&validURL(t)?esc(t):'';
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+// The internal id keeps editor state, results and query-only saves associated
+// with the same query even when its public identifier changes.
+const queryFragment=identifier=>'#'+encodeURIComponent(identifier);
+function checkedIdentifier(value,used){
+  const name=typeof value==='string'?value.trim().normalize('NFC'):'';
+  if(!name||/[\u0000-\u001f\u007f\ud800-\udfff]/u.test(name))
+    throw Error('Enter a nonempty query identifier on one line.');
+  if(used.has(name))throw Error('The query identifier “'+name+'” is already used in this workbook. Choose another identifier.');
+  return name;
+}
+function reserveIdentifier(used,start,format=String){
+  let name=format(start);
+  while(used.has(name))name=format(++start);
+  used.add(name);
+  return name;
+}
+function prepareIdentifiers(data){
+  const queries=queriesOf(data),used=new Set();
+  for(const q of queries)if(q.identifier!==undefined){
+    q.identifier=checkedIdentifier(q.identifier,used);
+    used.add(q.identifier);
+  }
+  // Keep the labels previously shown in workbooks without identifiers.
+  queries.forEach((q,i)=>{
+    if(q.identifier===undefined)q.identifier=reserveIdentifier(used,i+1,n=>String(n).padStart(2,'0'));
+  });
+}
 function validate(data){
   const assert=(ok,msg='Invalid workbook structure.')=>{if(!ok)throw Error(msg)};
   const str=v=>typeof v==='string';
@@ -380,6 +421,7 @@ function validate(data){
       }
     }
   }
+  prepareIdentifiers(data);
   return data;
 }
 let book=null,fileName='',changed=false,withResults=true,active='',term='',toastTimer;
@@ -393,6 +435,9 @@ function setBaseline(data){
 }
 const editorHeights=new Map(),resultWidths=new Map();
 const closed=new Set(), editors=new Set(), results=new Set(), jobs=new Map(), failures=new Map(), pages=new Map();
+// Keep Contents independent of the page and show search matches temporarily.
+const navClosed=new Set(),searchClosed=new Set();
+const navFolds=()=>term?searchClosed:navClosed;
 const allQueries=()=>queriesOf(book);
 function locate(id){
   const section=book?.sections.find(s=>s.id===id||s.queries.some(q=>q.id===id));
@@ -525,8 +570,7 @@ function description(o){
   return '<div class="desc">'+descriptionBody(o)+'</div>';
 }
 const asNum=n=>n.toLocaleString('en-US');
-const qNumber=q=>String(allQueries().indexOf(q)+1).padStart(2,'0');
-const matches=(item)=>!term||[item.title,item.description,item.sparql||'',...item.images.flatMap(p=>[p.caption,p.alt,p.filename])].join(' ').toLowerCase().includes(term);
+const matches=(item)=>!term||[item.identifier||'',item.title,item.description,item.sparql||'',...item.images.flatMap(p=>[p.caption,p.alt,p.filename])].join(' ').toLowerCase().includes(term);
 const visibleQs=s=>matches(s)?s.queries:s.queries.filter(matches);
 // The desktop pane and the mobile overlay share controls. Closing the
 // overlay must not change the user's desktop layout.
@@ -549,15 +593,49 @@ function setContents(open){
   if(returnFocus)$(narrow?'mobile-nav':'toggle-nav').focus({preventScroll:true});
 }
 function syncContents(){setContents(!narrowContents.matches&&desktopContents)}
+function queryNav(q){
+  const tag=restricted?'a':'button',current=active===q.id;
+  const action=restricted?'href="'+queryFragment(q.identifier)+'"':'data-act="jump"';
+  return '<'+tag+' '+action+' data-key="'+q.id+'" title="'+esc(q.identifier+' · '+q.title)+'"'+
+    ' class="nav-item nav-q'+(current?' active':'')+'"'+(current?' aria-current="location"':'')+'>'+
+    '<span class="no">'+esc(q.identifier)+mark(q.id,'navmark',unsavedText(q))+'</span><span>'+esc(q.title)+'</span></'+tag+'>';
+}
+function syncNavFolds(){
+  const folded=navFolds(),branches=$('outline').querySelectorAll('.nav-branch');
+  let anyOpen=false;
+  for(const button of branches){
+    const open=!folded.has(button.dataset.key);
+    if(open)anyOpen=true;
+    button.setAttribute('aria-expanded',String(open));
+    const label=(open?'Collapse ':'Expand ')+button.nextElementSibling.textContent+' in Contents';
+    button.title=label;button.setAttribute('aria-label',label);
+    $(button.getAttribute('aria-controls')).hidden=!open;
+  }
+  const all=$('fold'),label=anyOpen?'Collapse all':'Expand all';
+  all.hidden=!branches.length;
+  all.title=label+' sections in Contents';
+  all.setAttribute('aria-label',all.title);
+  all.innerHTML=icon(anyOpen?'collapse':'expand')+'<span>'+label+'</span>';
+}
+function toggleNavFolds(id){
+  const folded=navFolds();
+  const ids=id?[id]:Array.from($('outline').querySelectorAll('.nav-branch'),b=>b.dataset.key);
+  const hide=ids.some(key=>!folded.has(key));
+  for(const key of ids)hide?folded.add(key):folded.delete(key);
+  syncNavFolds();
+}
 function renderNav(){
-  const folded=book.sections.length>0&&book.sections.every(s=>closed.has(s.id));
-  $('fold').innerHTML=ib('fold',folded?'Expand all sections':'Collapse all sections',folded?'expand':'collapse');
   $('outline').innerHTML=book.sections.map(s=>{
     const qs=visibleQs(s);
     if(!matches(s)&&!qs.length)return '';
-    return '<div class="nav-group"><button class="nav-item nav-top'+(active===s.id?' active':'')+'" data-key="'+s.id+'" data-act="jump">'+icon('layers')+'<span>'+esc(s.title)+'</span></button>'+
-      qs.map(q=>'<button data-act="jump" data-key="'+q.id+'" title="'+esc(q.title)+'" class="nav-item nav-q'+(active===q.id?' active':'')+'"><span class="no">'+qNumber(q)+mark(q.id,'navmark',unsavedText(q))+'</span><span>'+esc(q.title)+'</span></button>').join('')+'</div>';
+    const listId='nav-queries-'+s.id;
+    const state=active===s.id?' active':qs.some(q=>q.id===active)?' contains-active':'';
+    const branch=qs.length?'<button type="button" class="icon nav-branch" data-key="'+s.id+'" data-act="navfold" aria-controls="'+listId+'">'+icon('chev')+'</button>':'';
+    const children=qs.length?'<div class="nav-children" id="'+listId+'">'+qs.map(queryNav).join('')+'</div>':'';
+    return '<div class="nav-group"><div class="nav-row">'+branch+
+      '<button class="nav-item nav-top'+state+'" data-key="'+s.id+'" data-act="jump"><span>'+esc(s.title)+'</span></button></div>'+children+'</div>';
   }).join('')||'<p class="nav-empty">'+(term?'No matching queries':'No sections yet')+'</p>';
+  syncNavFolds();
 }
 const toggleBtn=(act,title,open,before='')=>'<button type="button" data-act="'+act+'" class="toggler" aria-expanded="'+open+'">'+icon('chev')+before+'<span>'+esc(title)+'</span></button>';
 function panelBtn(act,label,img,open,controls){
@@ -580,7 +658,7 @@ function actionRow(q){
 function queryHTML(q){
   const id=q.id,open=!closed.has(id);
   return '<article id="item-'+id+'" data-key="'+id+'" class="card'+(active===id?' focused':'')+'"><div class="flex qhead"><h3 class="grow">'+
-    toggleBtn('toggle',q.title,open,'<span class="number">'+qNumber(q)+'</span>').replace('</span></button>',mark(q.id,'qmark',unsavedText(q))+'</span></button>')+
+    toggleBtn('toggle',q.title,open,'<span class="number">'+esc(q.identifier)+'</span>').replace('</span></button>',mark(q.id,'qmark',unsavedText(q))+'</span></button>')+
     '</h3>'+(restricted?'':author.queryTools())+'</div>'+
     '<div class="qbody"'+(open?'':' hidden')+'>'+description(q)+'<div class="bar" id="bar-'+id+'">'+actionRow(q)+'</div>'+
     '<div id="edit-'+id+'" class="editor"'+(editors.has(id)?'':' hidden')+'></div><div id="out-'+id+'" class="result"'+(results.has(id)?'':' hidden')+'></div></div></article>';
@@ -617,20 +695,35 @@ function render(){
   dirty();
 }
 function focusItem(id){
-  const {section}=locate(id);
+  const {section,query}=locate(id);
   if(!section)return;
   term='';$('search').value='';active=id;
   closed.delete(section.id);closed.delete(id);
+  if(query)navClosed.delete(section.id);
   syncContents();
   render();
+  $('outline').querySelector('.nav-item.active')?.scrollIntoView({block:'nearest'});
   $('item-'+id)?.scrollIntoView({block:'start'});
+}
+function followQueryLink(){
+  const fragment=location.hash.slice(1);
+  if(!fragment)return false;
+  let identifier;
+  try{identifier=decodeURIComponent(fragment).normalize('NFC')}catch{identifier=fragment}
+  const query=allQueries().find(q=>q.identifier===identifier);
+  if(!query){toast('No query matches the identifier in this link.');return false}
+  $('toast').hidden=true;
+  focusItem(query.id);
+  const card=$('item-'+query.id);
+  card.tabIndex=-1;card.focus({preventScroll:true});
+  return true;
 }
 function toggleItem(item){
   
   const el=$('item-'+item.id),body=el.lastElementChild;
   const next=body.hidden;
   next?closed.delete(item.id):closed.add(item.id);
-  body.hidden=!next;el.querySelector('.toggler').setAttribute('aria-expanded',String(next));renderNav();
+  body.hidden=!next;el.querySelector('.toggler').setAttribute('aria-expanded',String(next));
 }
 
 const syntax=/<[^<>\s]+>|#[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[?$][\w\u0080-\uffff]+|(?:\b[\w.-]+)?:[\w.-]*|\b(?:a|base|prefix|select|distinct|reduced|construct|describe|ask|where|from|named|group|by|order|having|asc|desc|limit|offset|values|bind|as|filter|optional|union|minus|not|exists|graph|service|silent|in|undef|true|false|count|avg|sum|min|max|sample|group_concat|str|replace|bound|if|coalesce|lang|concat|regex|datatype|isiri|isblank|isliteral|strstarts|strlen|contains)\b/gi;
@@ -788,7 +881,7 @@ async function runQuery(q){
 function abandon(ids){
   for(const id of ids){
     jobs.get(id)?.controller.abort();jobs.delete(id);failures.delete(id);
-    pages.delete(id);closed.delete(id);editors.delete(id);results.delete(id);editorHeights.delete(id);resultWidths.delete(id);
+    pages.delete(id);closed.delete(id);navClosed.delete(id);searchClosed.delete(id);editors.delete(id);results.delete(id);editorHeights.delete(id);resultWidths.delete(id);
   }
 }
 
@@ -1318,7 +1411,7 @@ function parseBook(raw){
 function loadBook(next,name,handle=null,raw=null,isNew=false,folder=null){
   validate(next);assignPictures(next);selection++;
   abandon([...jobs.keys()]);
-  for(const set of [closed,editors,results,pages,failures,editorHeights,resultWidths])set.clear();
+  for(const set of [closed,navClosed,searchClosed,editors,results,pages,failures,editorHeights,resultWidths])set.clear();
   book=next;fileName=name;fileHandle=handle;diskText=raw;
   folderHandle=folder;useFolder=!!folder;
   setBaseline(isNew?null:clone(next));
@@ -2100,11 +2193,25 @@ function mountDescription(item,workbook=book){
 }
 function editItem(type,section,item=null){
   const isQuery=type==='query',create=!item;
-  let html=field('Title','title',item?.title||'','data-focus')+descriptionEditor();
+  let html=field('Title','title',item?.title||'','data-focus');
+  if(isQuery){
+    const queries=allQueries();
+    const identifier=item?.identifier??reserveIdentifier(new Set(queries.map(q=>q.identifier)),queries.length+1);
+    html='<div class="workbook-fields query-fields">'+html+'<div>'+
+      field('Query identifier','identifier',identifier,'autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="identifierHint"')+
+      '<div class="small" id="identifierHint">Exported links end in <code id="identifierPreview"></code></div></div></div>';
+  }
+  html+=descriptionEditor();
   if(create&&isQuery)html+='<label class="field">SPARQL<textarea name="sparql" spellcheck="false" placeholder="SELECT * WHERE { ?s ?p ?o } LIMIT 20"></textarea></label>';
   let read;
   showDialog((create?'Add ':'Edit ')+type,html,create?'Add '+type:'Apply changes',f=>{
-    const values={title:textTitle(f),...read()};
+    const values={title:textTitle(f)};
+    if(isQuery){
+      const used=new Set(allQueries().filter(q=>q!==item).map(q=>q.identifier));
+      try{values.identifier=checkedIdentifier(f.get('identifier'),used)}
+      catch(error){$('modalform').elements.identifier.focus();throw error}
+    }
+    Object.assign(values,read());
     if(create){
       const o={id:uid(),...values};
       if(isQuery){
@@ -2115,6 +2222,14 @@ function editItem(type,section,item=null){
     }else{Object.assign(item,values);dirty();render()}
   },{wide:true});
   read=mountDescription(item);
+  if(isQuery){
+    const input=$('modalform').elements.identifier;
+    const preview=()=>{
+      const value=input.value.trim().normalize('NFC');
+      $('identifierPreview').textContent=value?queryFragment(value):'#…';
+    };
+    input.addEventListener('input',preview);preview();
+  }
 }
 function versionDialog(q){
   const src=q.source;
@@ -2137,7 +2252,9 @@ function moveDialog(s,q){
 }
 // @author:end
 function helpDialog(){
-  let help='<p><b>Explore.</b> Use Hide contents or Show contents in the top bar. On narrow screens, use the sidebar icon. Press / to open the pane and search for a section or query. Click a title to expand or collapse it.</p>'+
+  let help='<p><b>Contents.</b> Use the arrow beside a section to hide or show its queries, or use Collapse all and Expand all at the top of Contents. Click a title to go to that section or query. Press / to search. Clearing the search restores the previous tree view.</p>'+
+    '<p><b>Workbook view.</b> Use Hide contents or Show contents in the top bar. On narrow screens, use the sidebar icon. Click a title on the page to expand or collapse it independently of Contents.</p>'+
+    '<p><b>Query links.</b> Add <code>#identifier</code> to the address of an exported HTML workbook to open a query. Identifiers are case-sensitive. You can also copy a query link from the contents pane in the exported workbook.</p>'+
     '<p><b>SPARQL area.</b> Drag the bar below a query to change its height. The arrows beside SPARQL expand the area and restore its previous height. Double-click the bar to reset the height.</p>'+
     '<p><b>Result columns.</b> Click a text or URI heading to switch between wrapped and compact display. Compact cells show one line. Hover to see the full value or use the copy button to copy it. Links still open the full address.</p>'+
     '<p><b>Column widths.</b> Drag the divider at the right edge of a heading or focus it and use the Left and Right keys. Double-click a divider or press Home to reset its column. Hover over a shortened row number to see it in full.</p>'+
@@ -2148,6 +2265,7 @@ function helpDialog(){
 // @author:start
   else{
     help+='<p><b>Edit.</b> Use the pencil next to a workbook, section or query title to edit its description and pictures. The workbook description appears below Endpoint. Use the three dots to move, duplicate or delete items.</p>'+
+      '<p><b>Query identifiers.</b> Edit the identifier beside the query title. It must be unique across the workbook and stays with the query when you move it. Save the workbook to keep identifier changes. Renaming an identifier changes its link in future exports.</p>'+
       '<p><b>Text formatting.</b> Select text or position the cursor before typing. Choose a text color with the underlined A, or step through font sizes with A− and A+. Reset formatting restores the default size and color while keeping emphasis and links. Use Undo or Redo to revisit changes.</p>'+
       '<p><b>Images.</b> Place the cursor inside a description. Paste a screenshot, drop an image or choose Image. Select it to change its filename, caption, position and width. Drag the corner to resize it. Use Reuse image to insert the same file again. Click an image outside the editor to enlarge it.</p>'+
       '<p><b>Storage.</b> Choose Open workbook folder to save images separately. You can also link a saved file through Manage images. Apply changes stages pictures until Save. Save As and HTML export embed images. Keep the images folder with the workbook when moving it.</p>'+
@@ -2177,6 +2295,8 @@ function makeSnapshot(onlyId,discard){
     const old=queriesOf(data).find(q=>q.id===onlyId);
     if(old)old.sparql=query.sparql;
     else{
+      if(queriesOf(data).some(q=>q.identifier===query.identifier))
+        throw Error('Another query still uses “'+query.identifier+'” in the saved workbook. Save the entire workbook first or choose another identifier.');
       let part=data.sections.find(s=>s.id===section.id);
       if(!part){
         part={...clone(section),queries:[]};
@@ -2346,9 +2466,14 @@ function itemAction(action,section,query){
     return;
   }
   if(action==='duplicate'){
-    const copy=clone(item);copy.id=uid();copy.title+=' (copy)';
-    if(query)delete copy.result;
-    else for(const q of copy.queries){q.id=uid();delete q.result}
+    const copy=clone(item),used=new Set(allQueries().map(q=>q.identifier));
+    copy.title+=' (copy)';
+    if(!query)copy.id=uid();
+    for(const q of query?[copy]:copy.queries){
+      const core=q.identifier.replace(/_\d+$/,'');
+      q.identifier=reserveIdentifier(used,1,n=>core+'_'+n);
+      q.id=uid();delete q.result;
+    }
     list.splice(index+1,0,copy);dirty();focusItem(copy.id);return;
   }
   const pos=index+(action==='up'?-1:1);
@@ -2365,7 +2490,9 @@ function closeMenu(){
 function showMenu(button,section,query){
   const item=query||section;
   const entry=(action,label,symbol='',disabled=false,danger=false)=>btn(action,label,symbol,danger?'danger':'',disabled?'disabled':'');
-  const viewTools=entry('collapse','Collapse all','collapse')+entry('expand','Expand all','expand')+entry('help','Help and shortcuts','help');
+  const folded=book?.sections.length&&book.sections.every(s=>closed.has(s.id));
+  const viewTools=entry('fold',folded?'Expand sections only':'Collapse sections only',folded?'expand':'collapse',!book?.sections.length)+
+    entry('collapse','Collapse all','collapse')+entry('expand','Expand all','expand')+entry('help','Help and shortcuts','help');
   menu.innerHTML=viewTools;
 // @author:start
   const queryFiles=q=>(q.source?entry('versions','Source versions','layers'):'')+entry('rq','Save .rq','file');
@@ -2403,6 +2530,7 @@ function perform(button){
   closeMenu();
   switch(act){
     case 'nav':setContents($('panel').hidden);break;
+    case 'navfold':toggleNavFolds(id);break;
     case 'jump':focusItem(id);break;
     case 'toggle':toggleItem(item);break;
 // @author:start
@@ -2497,6 +2625,7 @@ document.addEventListener('change',e=>{
 // @author:end
 $('search').addEventListener('input',e=>{
   term=e.target.value.toLowerCase().trim();
+  searchClosed.clear();
   if(term)for(const s of book.sections)if(matches(s)||visibleQs(s).length)closed.delete(s.id);
   $('main').scrollTop=0;render();
 });
@@ -2534,7 +2663,24 @@ if(restricted){
   book=validate(JSON.parse(seed.textContent));
   setBaseline(clone(book));
   active=book.sections[0]?.id||'';
-  render();
+  // On first load the browser may scroll to an unrelated element with the
+  // same DOM id. Resolve public links after native fragment navigation.
+  if(location.hash){
+    window.addEventListener('load',()=>requestAnimationFrame(()=>{
+      if(!followQueryLink())render();
+    }),{once:true});
+  }else render();
+  window.addEventListener('hashchange',()=>{
+    if(!location.hash){
+      active=book.sections[0]?.id||'';render();$('main').scrollTop=0;
+    }else followQueryLink();
+  });
+  // Reopen a folded query even when the fragment has not changed.
+  $('outline').addEventListener('click',e=>{
+    const link=e.target.closest('a.nav-q');
+    if(!link||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+    if(link.hash===location.hash){e.preventDefault();followQueryLink()}
+  });
 }
 // @author:start
 else void startup();

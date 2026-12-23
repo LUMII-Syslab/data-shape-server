@@ -2,7 +2,11 @@
 
 A resource of the schemas of existing SPARQL endpoints, both in the form of a knowledge graph and in the form of DSS database dumps, is available as a repository [Data Schemas for Public SPARQL Endpoints](https://doi.org/10.5281/zenodo.25378487) on Zenodo and can be queried online at https://qlever.semtech.lv/schemas .
 
+Interactive query examples are available in [Data Schema Knowledge Graph Queries](./queries/SchemaAnalysis.html). 
+[SPARQL Workbook](./queries/SPARQL-Workbook.html) in the context of the [queries folder](./queries) provides design time access to the workbook creation. 
+
 Choosing the DSS schema `s27_https_qlever_semtech_lv_api_schemas` in [ViziQuer Playground](https://viziquer.app) allows creating visual schema diagram of the schema KG, as well as visual queries over the KG data. Choosing a schema of a particular endpoint shall allow creating visual diagrams of its schema (or schema fragment; the size of the diagram is to be considered).
+
 
 ## Extraction Pipeline
 
@@ -16,7 +20,7 @@ Use [OBIS Schema Extractor](https://github.com/LUMII-Syslab/OBIS-SchemaExtractor
 
 There have been 274 endpoints with successful extraction in the date range from November 25 to December 16, 2026, using Extractor version 3.0.0; their schemas are labelled by Schemas27 tag in the collection. 24 extra schemas have been considered from earlier extraction (Extractor version 2.8.1, in April - August 2026), collected in a similar way.
 
-For the Schemas27 collection The sample configuration file for the extraction has been `sample-config.yml`, where the endpointUrl parameter has been replaced by the actual endpoint URL. Essentially:
+For the Schemas27 collection the sample configuration file for the extraction has been `sample-config.yml`, where the endpointUrl parameter has been replaced by the actual endpoint URL. Essentially:
 - no endpoint in the collection has the named graph specified for the extraction,
 - the classification property `rdf:type` has been used as the sole property for the schema extraction from all endpoints,
 - in the case of a property-to-property relation extraction failure (retrieving all other queries in the context of a source query), the LIMIT-bound and/or instance-level queries have been used to estimate the set of other queries related to the source query; after that the pairs of the source query with any non-confirmed other query were checked individually; the statistics of a matching property pair is left to be estimated (`limitsPlusSimple` mode),
@@ -42,9 +46,14 @@ The runtime versions of the [Data Shape Server](https://dss.semtech.lv/) access 
 ## Create the schema KG
 The structure of the schema KG is described in the [ontology description](https://github.com/LUMII-Syslab/data-shape-server/tree/main/schema-export/ontology) and the KG creation process in the parent folder - the [Schema export unitily of the Data Shape Server](https://github.com/LUMII-Syslab/data-shape-server/tree/main/schema-export).
 
-`schemas_27` is the list of the names of the DSS database schemas that have been exported into the KG format. Each of these schemas is carrying its `Schemas27` or `Schemas26n` tag from the DSS database.
+`schemas_27.csv` is the list of the names of the DSS database schemas that have been exported into the KG format. Each of these schemas is carrying its `Schemas27` or `Schemas26n` tag from the DSS database.
 
 There have been additional tags assigned (cf. `service_collections_27.n3` file) to the schemas based on their observed presence in the considered endpoint catalogues. The mappings have been custom-crafted, based on exact form correspondence as well as correspondence to the text variants and possibly also alternative presentations. 
+
+## Schema Quality Analysis
+The queries [Quality markers for class outgoing and incoming property connections](./queries/SchemaAnalysis.html#Q_01_ClassMarkers) and [Quality markers for property-to-class and property-to-property connections](./queries/SchemaAnalysis.html#Q_02_PropMarkers) describe the quality scores that the connections for the classes and properties has received during the schema extraction. The quality at least 4 can allow making reasonable assumptions about the connections of the particular class or property in applications and in data analysis.
+
+ 
 
 ### Acknowledgements
 
